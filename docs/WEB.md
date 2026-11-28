@@ -106,6 +106,40 @@ With a Google OAuth client set on the website, Settings → YouTube is a single 
 
 The Privacy and Terms pages are starting points. Review them, ideally with a lawyer, and replace them by putting your own HTML in `HUB_DATA/privacy.html` and `HUB_DATA/terms.html`.
 
-## Not there yet
+## Backups
 
-- **Backups:** back up `HUB_DATA` (people's projects and media) along with the Cloud database. A provider snapshot is simplest.
+Two layers. Use both.
+
+**1. Whole-server backups at Vultr** cover everything, people's media included:
+
+1. In the [Vultr dashboard](https://my.vultr.com/), open **Products** and click the server (*AI-video-editor*).
+2. Open the **Backups** tab and click **Enable Backups**. The cost is about 20% of the server's monthly price.
+3. Choose a schedule: **Daily** is best once people use the site, with a time when it's quiet (for example 03:00 in Pakistan).
+
+To restore, use the same tab and **Restore** a backup onto the server, or onto a new one to test first. Take a manual **Snapshot** before big updates too.
+
+**2. Nightly backups on the server** run at 03:30, from `/etc/cron.d/cutroom-backup` ([scripts/backup-cutroom.sh](../scripts/backup-cutroom.sh)). They save the small things you can't make again:
+
+- the accounts database (`cloud.db`);
+- the website's sessions database;
+- everyone's projects and settings, without their media and renders.
+
+They are written to `/var/backups/cutroom/<date>/`, readable only by root, and the last 7 days are kept. The log is in `/var/log/cutroom-backup.log`. To run one now:
+
+```bash
+sudo /usr/local/sbin/cutroom-backup
+```
+
+To restore:
+
+```bash
+# the accounts database
+systemctl stop cutroom-cloud
+cp /var/backups/cutroom/2026-12-01/cloud.db /home/cutroom/cloud.db && chown cutroom:cutroom /home/cutroom/cloud.db && chmod 600 /home/cutroom/cloud.db
+rm -f /home/cutroom/cloud.db-wal /home/cutroom/cloud.db-shm
+systemctl start cutroom-cloud
+# people's projects (owners and permissions are kept)
+tar -xzf /var/backups/cutroom/2026-12-01/projects.tar.gz -C /home/cutroom/web/users
+```
+
+Both layers are on the same server. For a copy somewhere else, copy `/var/backups/cutroom` to another machine or to storage such as Backblaze B2 or Cloudflare R2 (for example with `rclone`) from a second cron line.

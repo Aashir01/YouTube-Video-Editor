@@ -69,8 +69,13 @@ $DOMAIN {
 EOF
 systemctl reload caddy || systemctl restart caddy
 
-echo "== 7/7 Daily backup of the accounts database (keeps 7 days)"
-( crontab -u cutroom -l 2>/dev/null | grep -v cloud.db; echo '0 3 * * * sqlite3 /home/cutroom/cloud.db ".backup /home/cutroom/backup-$(date +\%a).db"' ) | crontab -u cutroom -
+echo "== 7/7 Nightly backup of the accounts database (keeps 7 days, root only)"
+install -m 755 /home/cutroom/app/scripts/backup-cutroom.sh /usr/local/sbin/cutroom-backup
+cat > /etc/cron.d/cutroom-backup <<'EOF'
+# Cutroom: nightly backup to /var/backups/cutroom (see scripts/backup-cutroom.sh)
+30 3 * * * root /usr/local/sbin/cutroom-backup >> /var/log/cutroom-backup.log 2>&1
+EOF
+( crontab -u cutroom -l 2>/dev/null | grep -v cloud.db ) | crontab -u cutroom - || true
 
 sleep 3
 echo

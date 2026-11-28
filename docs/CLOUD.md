@@ -51,7 +51,7 @@ A small VPS is plenty to start with: Cloud only relays requests and writes small
    }
    ```
 
-4. Back up the database daily. Run `sqlite3 /var/lib/cutroom/cloud.db ".backup /backups/cloud-$(date +%F).db"`: it is safe while Cloud is running.
+4. Back up the database. The setup scripts install a nightly backup (`/usr/local/sbin/cutroom-backup`, 7 days kept in `/var/backups/cutroom`), which is safe while Cloud is running. Also turn on your provider's server backups; see [WEB.md](WEB.md#backups).
 
 ## Plans and credits
 
