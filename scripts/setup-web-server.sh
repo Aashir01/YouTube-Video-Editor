@@ -57,6 +57,10 @@ YOUTUBE_API_KEY=
 EOF
   chown cutroom:cutroom "$APP_DIR/.env.hub" && chmod 600 "$APP_DIR/.env.hub"
 fi
+# settings added by later versions (kept empty until you fill them in)
+for key in YOUTUBE_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET CONTACT_EMAIL; do
+  grep -q "^$key=" "$APP_DIR/.env.hub" || echo "$key=" >> "$APP_DIR/.env.hub"
+done
 mkdir -p "$WEB_DATA" && chown cutroom:cutroom "$WEB_DATA"
 # password reset links point at the website
 if [ -f "$APP_DIR/.env.cloud" ] && ! grep -q '^PUBLIC_WEB_URL=.' "$APP_DIR/.env.cloud"; then

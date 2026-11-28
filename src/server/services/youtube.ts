@@ -15,22 +15,37 @@ import { PRODUCT } from '../../shared/product';
 const API = () => (process.env.CUTROOM_YOUTUBE_API_BASE || 'https://www.googleapis.com').replace(/\/+$/, '');
 const OAUTH = () => (process.env.CUTROOM_GOOGLE_OAUTH_BASE || 'https://oauth2.googleapis.com').replace(/\/+$/, '');
 
+const AUTH_URL = () => process.env.CUTROOM_GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
+
+/**
+ * The Google OAuth client: the person's own (Settings → YouTube), or the one the operator gives
+ * every studio of the website (CUTROOM_GOOGLE_CLIENT_ID / _SECRET, a "Web application" client).
+ */
+const oauthClient = (): { id: string; secret: string; builtIn: boolean } | null => {
+  const s = getSettings().youtube;
+  if (s.clientId && s.clientSecret) return { id: s.clientId, secret: s.clientSecret, builtIn: false };
+  const id = process.env.CUTROOM_GOOGLE_CLIENT_ID;
+  const secret = process.env.CUTROOM_GOOGLE_CLIENT_SECRET;
+  return id && secret ? { id, secret, builtIn: true } : null;
+};
+
 const SCOPES = ['https://www.googleapis.com/auth/youtube.upload', 'https://www.googleapis.com/auth/youtube.readonly', 'https://www.googleapis.com/auth/youtube.force-ssl'];
 
 let pendingState: { state: string; redirectUri: string } | null = null;
 
 export const youtubeConfigured = () => {
   const s = getSettings().youtube;
-  return { hasClient: Boolean(s.clientId && s.clientSecret), connected: Boolean(s.refreshToken), channelTitle: s.channelTitle };
+  const client = oauthClient();
+  return { hasClient: Boolean(client), builtIn: Boolean(client?.builtIn), connected: Boolean(s.refreshToken), channelTitle: s.channelTitle };
 };
 
 export const authUrl = (redirectUri: string): string => {
-  const s = getSettings().youtube;
-  if (!s.clientId || !s.clientSecret) throw new Error('Add your Google OAuth client id and secret in Settings → YouTube first.');
+  const client = oauthClient();
+  if (!client) throw new Error('Add your Google OAuth client id and secret in Settings → YouTube first.');
   const state = Math.random().toString(36).slice(2) + Date.now().toString(36);
   pendingState = { state, redirectUri };
   const params = new URLSearchParams({
-    client_id: s.clientId,
+    client_id: client.id,
     redirect_uri: redirectUri,
     response_type: 'code',
     scope: SCOPES.join(' '),
@@ -39,16 +54,17 @@ export const authUrl = (redirectUri: string): string => {
     include_granted_scopes: 'true',
     state,
   });
-  return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+  return `${AUTH_URL()}?${params}`;
 };
 
 export const handleCallback = async (code: string, state: string): Promise<string> => {
   if (!pendingState || pendingState.state !== state) throw new Error('OAuth state mismatch. Start the connection again from Settings.');
-  const s = getSettings().youtube;
+  const client = oauthClient();
+  if (!client) throw new Error('No Google OAuth client is set up');
   const res = await fetch(`${OAUTH()}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ code, client_id: s.clientId, client_secret: s.clientSecret, redirect_uri: pendingState.redirectUri, grant_type: 'authorization_code' }),
+    body: new URLSearchParams({ code, client_id: client.id, client_secret: client.secret, redirect_uri: pendingState.redirectUri, grant_type: 'authorization_code' }),
   });
   pendingState = null;
   const j = (await res.json()) as { access_token?: string; refresh_token?: string; error_description?: string; error?: string };
@@ -92,10 +108,12 @@ export const youtubeApiGet = async <T>(resource: string, params: Record<string, 
 const accessToken = async (): Promise<string> => {
   const s = getSettings().youtube;
   if (!s.refreshToken) throw new Error('YouTube is not connected. Connect your channel in Settings → YouTube.');
+  const client = oauthClient();
+  if (!client) throw new Error('No Google OAuth client is set up');
   const res = await fetch(`${OAUTH()}/token`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({ client_id: s.clientId, client_secret: s.clientSecret, refresh_token: s.refreshToken, grant_type: 'refresh_token' }),
+    body: new URLSearchParams({ client_id: client.id, client_secret: client.secret, refresh_token: s.refreshToken, grant_type: 'refresh_token' }),
   });
   const j = (await res.json()) as { access_token?: string; error_description?: string };
   if (!res.ok || !j.access_token) throw new Error(`Could not refresh YouTube access: ${j.error_description ?? res.status}`);

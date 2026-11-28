@@ -12,7 +12,7 @@ export const installYouTubeRoutes = (app: Hono): void => {
 
   app.get('/api/youtube/connect', (c) => {
     // on the website the studio sits behind the hub and Caddy: the address people see is https
-    const proto = HOSTED ? (c.req.header('x-forwarded-proto') ?? 'https').split(',')[0]!.trim() : '';
+    const proto = HOSTED ? (c.req.header('x-forwarded-proto') ?? 'http').split(',')[0]!.trim() : '';
     const origin = HOSTED ? `${proto}://${c.req.header('host')}` : new URL(c.req.url).origin.replace('localhost', '127.0.0.1');
     return c.redirect(authUrl(`${origin}/api/youtube/callback`));
   });

@@ -83,7 +83,20 @@ children.push(cloud);
 const hubLog = fs.openSync(path.join(out, 'hub.log'), 'a');
 const hub = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', path.join(root, 'src', 'hub', 'main.ts')], {
   cwd: root,
-  env: { ...process.env, HUB_PORT: String(hubPort), HUB_DATA: path.join(data, 'web'), CLOUD_URL: cloudBase, STORAGE_FREE_MB: '30', HUB_IDLE_MINUTES: '30' },
+  env: {
+    ...process.env,
+    HUB_PORT: String(hubPort),
+    HUB_DATA: path.join(data, 'web'),
+    CLOUD_URL: cloudBase,
+    STORAGE_FREE_MB: '30',
+    HUB_IDLE_MINUTES: '30',
+    // Cutroom's Google sign-in for YouTube, against the scripted Google
+    GOOGLE_CLIENT_ID: 'cutroom-web-client',
+    GOOGLE_CLIENT_SECRET: 'cutroom-web-secret',
+    CUTROOM_GOOGLE_AUTH_URL: `http://127.0.0.1:${llmPort}/o/oauth2/v2/auth`,
+    CUTROOM_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth`,
+    CUTROOM_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`,
+  },
   stdio: ['ignore', hubLog, hubLog],
 });
 children.push(hub);

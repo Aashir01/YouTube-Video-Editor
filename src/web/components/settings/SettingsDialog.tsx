@@ -596,14 +596,61 @@ const McpSection: React.FC<{ s: Settings; set: (s: Settings) => void }> = ({ s, 
 };
 
 const YouTubeSection: React.FC<{ s: Settings; set: (s: Settings) => void; save: () => Promise<void> }> = ({ s, set, save }) => {
-  const [status, setStatus] = useState<{ hasClient: boolean; connected: boolean; channelTitle: string } | null>(null);
+  const [status, setStatus] = useState<{ hasClient: boolean; builtIn?: boolean; connected: boolean; channelTitle: string } | null>(null);
   const refresh = () => api.youtubeStatus().then(setStatus).catch(() => undefined);
   useEffect(() => {
     void refresh();
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
   }, []);
+  // while the Google window is open, look every 2 s whether the channel got connected
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const started = Date.now();
+    const t = setInterval(() => {
+      void api
+        .youtubeStatus()
+        .then((st) => {
+          setStatus(st);
+          if (st.connected || Date.now() - started > 180_000) setWaiting(false);
+        })
+        .catch(() => undefined);
+    }, 2000);
+    return () => clearInterval(t);
+  }, [waiting]);
+  const connect = () => {
+    window.open('/api/youtube/connect', '_blank', 'width=520,height=700');
+    setWaiting(true);
+  };
   const yt = s.youtube;
+  // the website signs people in to YouTube with Cutroom's own Google app: one click
+  if (status?.builtIn && !yt.clientId)
+    return (
+      <div className="flex flex-col gap-5">
+        <H title="YouTube">Upload finished videos to your channel with their title, description, thumbnail, chapters and captions, or schedule them.</H>
+        <Card className="flex items-center gap-3">
+          {status.connected ? (
+            <>
+              <Badge tone="ok">
+                <Check className="size-3" /> Connected{status.channelTitle ? `: ${status.channelTitle}` : ''}
+              </Badge>
+              <span className="flex-1" />
+              <button className="btn btn-sm" onClick={() => void api.youtubeDisconnect().then(refresh)}>
+                Disconnect
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="flex-1 text-xs text-muted">Sign in with Google and choose your channel. You can disconnect any time.</span>
+              <button className="btn btn-primary" onClick={connect}>
+                {waiting ? <Spinner /> : <YouTubeIcon className="size-4" />} Connect your YouTube channel
+              </button>
+            </>
+          )}
+        </Card>
+      </div>
+    );
   return (
     <div className="flex flex-col gap-5">
       <H title="YouTube">Upload finished videos with thumbnail, chapters and captions straight to your channel. Uses your own free Google API project, so nothing goes through anyone else’s servers.</H>
@@ -646,7 +693,7 @@ const YouTubeSection: React.FC<{ s: Settings; set: (s: Settings) => void; save: 
               className="btn"
               disabled={!yt.clientId || !yt.clientSecret}
               onClick={() => {
-                void save().then(() => window.open('/api/youtube/connect', '_blank', 'width=520,height=700'));
+                void save().then(connect);
               }}
             >
               <YouTubeIcon className="size-4 text-[#ff0033]" /> Save & connect channel
