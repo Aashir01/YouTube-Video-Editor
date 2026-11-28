@@ -17,9 +17,27 @@ cp .env.cloud.example .env.cloud     # set OPENROUTER_API_KEY and ADMIN_TOKEN
 npm run cloud                        # http://localhost:8787
 ```
 
-The app looks for Cloud at `CUTROOM_CLOUD_URL`, or `http://localhost:8787` by default. A user can change it under **Settings → Cutroom AI → Advanced**. Once Cloud is deployed, set `DEFAULT_CLOUD_URL` in `src/server/config.ts` to its address so builds point there.
+The app uses Cutroom's own Cloud, `https://cloud.cutroom.aashirnoman.dev`, by default (`DEFAULT_CLOUD_URL` in `src/server/config.ts`). To use your own, set it under **Settings → Cutroom AI → Advanced** (clear the field to go back) or set `CUTROOM_CLOUD_URL`. To work on Cloud locally, run `CUTROOM_CLOUD_URL=http://localhost:8787 npm start`.
 
 ### Deploy
+
+**Quick way:** on a fresh Ubuntu 24.04 server, run as root:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Aashir01/YouTube-Video-Editor/main/scripts/setup-cloud-server.sh | bash
+```
+
+The script ([scripts/setup-cloud-server.sh](../scripts/setup-cloud-server.sh)) does everything in the steps below:
+
+- installs Node 22, Caddy and SQLite;
+- opens only SSH, HTTP and HTTPS;
+- installs Cloud as a systemd service with a generated `ADMIN_TOKEN`;
+- serves it over HTTPS, at `DOMAIN` or else at `<ip>.sslip.io`;
+- backs up the database daily.
+
+Then add `OPENROUTER_API_KEY` to `/home/cutroom/app/.env.cloud` and run `systemctl restart cutroom-cloud`. Run the script again to update.
+
+**By hand:**
 
 A small VPS is plenty to start with: Cloud only relays requests and writes small rows.
 
