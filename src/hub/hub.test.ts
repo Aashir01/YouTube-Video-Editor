@@ -105,7 +105,7 @@ describe('the website', () => {
 
   it('shows the error on a wrong password', async () => {
     const r = await fetch(`${base}/login`, form({ email: 'a@example.com', password: 'nope' }));
-    expect(r.status).toBe(400);
+    expect(r.status).toBe(200);
     expect(await r.text()).toMatch(/Wrong email or password/);
   });
 

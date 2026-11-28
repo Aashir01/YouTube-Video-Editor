@@ -64,11 +64,33 @@ export const authPage = (opts: { mode: 'signup' | 'login'; error?: string; email
       ${opts.error ? `<div class="err" role="alert">${esc(opts.error)}</div>` : ''}
       <button type="submit">${signup ? 'Create account and get free credits' : 'Sign in'}</button>
     </form>
-    <div class="note">${signup ? 'Free to start. Your projects stay private to your account.' : 'No account yet? Create one; it takes a minute.'}</div>
+    <div class="note">${signup ? 'Free to start. Your projects stay private to your account.' : '<a href="/forgot" style="color:#c7beff">Forgot your password?</a>'}</div>
   </section>
 </main>`,
   );
 };
+
+const smallCard = (title: string, inner: string) =>
+  page(`Cutroom: ${title}`, `<main class="wrap" style="grid-template-columns:1fr;max-width:480px"><section class="card"><div class="brand">${LOGO} Cutroom</div><h1 style="font-size:26px">${esc(title)}</h1>${inner}</section></main>`);
+
+export const forgotPage = (opts: { email?: string; error?: string } = {}) =>
+  smallCard(
+    'Reset your password',
+    `<p class="lead" style="font-size:14px">Enter the email of your account. We'll send a link to choose a new password.</p>
+<form method="post" action="/forgot"><label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email" value="${esc(opts.email ?? '')}">
+${opts.error ? `<div class="err" role="alert">${esc(opts.error)}</div>` : ''}<button type="submit">Send the reset link</button></form>
+<div class="note"><a href="/login" style="color:#c7beff">Back to sign in</a></div>`,
+  );
+
+export const resetPage = (opts: { code: string; error?: string }) =>
+  smallCard(
+    'Choose a new password',
+    `<form method="post" action="/reset"><input type="hidden" name="code" value="${esc(opts.code)}">
+<label for="password">New password</label><input id="password" name="password" type="password" required minlength="8" autocomplete="new-password">
+<label for="confirm">The same again</label><input id="confirm" name="confirm" type="password" required minlength="8" autocomplete="new-password">
+${opts.error ? `<div class="err" role="alert">${esc(opts.error)}</div>` : ''}<button type="submit">Save and sign in</button></form>
+<div class="note">This signs you out on your other devices.</div>`,
+  );
 
 export const messagePage = (title: string, text: string, link?: { href: string; label: string }) =>
   page(`Cutroom: ${title}`, `<main class="wrap" style="grid-template-columns:1fr;max-width:560px"><section class="card"><div class="brand">${LOGO} Cutroom</div><h1 style="font-size:28px">${esc(title)}</h1><p class="lead">${esc(text)}</p>${link ? `<p><a href="${esc(link.href)}" style="color:#c7beff">${esc(link.label)}</a></p>` : ''}</section></main>`);

@@ -53,6 +53,11 @@ export class Sessions {
     return r?.token ?? null;
   }
 
+  /** End every session of an account (after a password reset). */
+  deleteUser(userId: string) {
+    this.db.prepare('DELETE FROM sessions WHERE user_id = ?').run(userId);
+  }
+
   delete(id: string) {
     this.db.prepare('DELETE FROM sessions WHERE id = ?').run(sha(id));
   }

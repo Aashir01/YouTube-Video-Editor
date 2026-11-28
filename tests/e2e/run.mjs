@@ -75,7 +75,7 @@ children.push(llm);
 const cloudLog = fs.openSync(path.join(out, 'cloud.log'), 'a');
 const cloud = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', path.join(root, 'src', 'cloud', 'main.ts')], {
   cwd: root,
-  env: { ...process.env, CLOUD_PORT: String(cloudPort), CLOUD_HOST: '127.0.0.1', CLOUD_DB: path.join(data, 'cloud', 'cloud.db'), OPENROUTER_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, OPENROUTER_API_KEY: 'fake-upstream-key', ADMIN_TOKEN: ADMIN, CONTACT_URL: 'https://example.com/top-up', SIGNUPS_PER_IP_PER_DAY: '50' },
+  env: { ...process.env, CLOUD_PORT: String(cloudPort), CLOUD_HOST: '127.0.0.1', CLOUD_DB: path.join(data, 'cloud', 'cloud.db'), OPENROUTER_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, OPENROUTER_API_KEY: 'fake-upstream-key', ADMIN_TOKEN: ADMIN, CONTACT_URL: 'https://example.com/top-up', SIGNUPS_PER_IP_PER_DAY: '50', PUBLIC_WEB_URL: hubBase, MAIL_LOG_FILE: path.join(out, 'mail.log') },
   stdio: ['ignore', cloudLog, cloudLog],
 });
 children.push(cloud);
@@ -132,6 +132,7 @@ try {
         CUTROOM_E2E_CLOUD: cloudBase,
         CUTROOM_E2E_ADMIN: ADMIN,
         CUTROOM_E2E_HUB: hubBase,
+        CUTROOM_E2E_MAIL: path.join(out, 'mail.log'),
       },
     });
     process.stdout.write(r.stdout ?? '');

@@ -76,6 +76,50 @@ describe('ledger', () => {
   });
 });
 
+describe('password reset', () => {
+  it('emails a one-time link, sets the new password and signs every device out', async () => {
+    const ledger = new Ledger(':memory:', cfg);
+    const sent: { to: string; text: string }[] = [];
+    const app = createCloudApp({ cfg: { ...cfg, publicWebUrl: 'https://web.test' }, ledger, catalog: DEFAULT_MODELS, mail: async (m) => void sent.push(m) });
+    const post = (path: string, body: unknown, token?: string) => app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const { token: old } = (await (await post('/v1/account/signup', { email: 'r@example.com', password: 'old password', name: 'Ria' })).json()) as { token: string };
+
+    // the same answer for an unknown email, and nothing is sent
+    const unknown = (await (await post('/v1/account/forgot', { email: 'nobody@example.com' })).json()) as { ok: boolean };
+    expect(unknown.ok).toBe(true);
+    expect(sent).toHaveLength(0);
+
+    await post('/v1/account/forgot', { email: 'R@Example.com' });
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.to).toBe('r@example.com');
+    expect(sent[0]!.text).toMatch(/^Hi Ria,/);
+    const code = decodeURIComponent(/https:\/\/web\.test\/reset\?code=(\S+)/.exec(sent[0]!.text)![1]!);
+
+    expect((await post('/v1/account/reset', { code, password: 'short' })).status).toBe(400);
+    const done = (await (await post('/v1/account/reset', { code, password: 'new password!' })).json()) as { token: string; account: { email: string } };
+    expect(done.account.email).toBe('r@example.com');
+    // the link works once; old devices are signed out; the new password works, the old one not
+    expect((await post('/v1/account/reset', { code, password: 'another one!' })).status).toBe(400);
+    expect((await app.request('/v1/account', { headers: { Authorization: `Bearer ${old}` } })).status).toBe(401);
+    expect((await app.request('/v1/account', { headers: { Authorization: `Bearer ${done.token}` } })).status).toBe(200);
+    expect((await post('/v1/account/login', { email: 'r@example.com', password: 'old password' })).status).toBe(401);
+    expect((await post('/v1/account/login', { email: 'r@example.com', password: 'new password!' })).status).toBe(200);
+  });
+
+  it('expires links after an hour and limits how often one can be asked for', () => {
+    let now = Date.UTC(2026, 0, 1);
+    const l = new Ledger(':memory:', cfg, () => now);
+    l.signup({ email: 'x@example.com', password: 'longenough' });
+    const a = l.createReset('x@example.com')!;
+    now += 61 * 60_000;
+    expect(() => l.resetPassword(a.code, 'new password!')).toThrow(/expired/);
+    expect(l.createReset('x@example.com')).not.toBeNull();
+    expect(l.createReset('x@example.com')).not.toBeNull();
+    expect(l.createReset('x@example.com')).not.toBeNull();
+    expect(l.createReset('x@example.com')).toBeNull();
+  });
+});
+
 describe('referrals', () => {
   it('gifts the invitee, then rewards the inviter for real use and for a first purchase, once each', () => {
     const l = new Ledger(':memory:', cfg);
