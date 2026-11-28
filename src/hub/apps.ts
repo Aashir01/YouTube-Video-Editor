@@ -8,11 +8,17 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { APP_ROOT, type HubConfig } from './config';
+import type { HostedAccount } from '../shared/hosted-seed';
+
+export const STUDIO_HEADER = 'x-cutroom-studio';
 
 export interface Studio {
   userId: string;
   port: number;
+  /** sent with every request the hub passes on; the studio refuses requests without it */
+  secret: string;
   child: ChildProcess;
   lastSeen: number;
   /** open event streams (an open editor tab) */
@@ -40,28 +46,6 @@ export const userDir = (cfg: HubConfig, userId: string) => {
   return path.join(cfg.data, 'users', userId);
 };
 
-/**
- * Put the person's Cutroom AI sign-in into the studio's settings before it starts (the token
- * stays on the server), and website defaults the first time.
- */
-export const seedSettings = async (dataDir: string, account: { token: string; email: string; plan: string }, cfg: HubConfig) => {
-  const file = path.join(dataDir, 'settings.json');
-  await fsp.mkdir(dataDir, { recursive: true });
-  const fresh = !fs.existsSync(file);
-  const s = fresh ? {} : (JSON.parse(await fsp.readFile(file, 'utf8').catch(() => '{}')) as Record<string, any>);
-  s.cloud = { ...(s.cloud ?? {}), url: '', token: account.token, email: account.email, plan: account.plan };
-  s.llm ??= {};
-  // Cutroom AI runs the Director unless the person chose another model
-  if (!s.llm.main) s.llm.main = { providerId: 'cutroom', model: 'auto' };
-  if (!s.llm.fast) s.llm.fast = { providerId: 'cutroom', model: 'auto-fast' };
-  if (fresh) s.render = { quality: 'standard', concurrency: cfg.renderConcurrency };
-  if (cfg.youtubeApiKey) s.keys = { ...(s.keys ?? {}), youtube: s.keys?.youtube || cfg.youtubeApiKey };
-  s.mcpServers = {};
-  const tmp = `${file}.tmp`;
-  await fsp.writeFile(tmp, JSON.stringify(s, null, 2), { mode: 0o600 });
-  await fsp.rename(tmp, file);
-};
-
 export class Studios {
   readonly running = new Map<string, Studio>();
   private starting = new Map<string, Promise<Studio>>();
@@ -71,7 +55,29 @@ export class Studios {
     private readonly cfg: HubConfig,
     /** the person's Cloud sign-in when a studio has to start */
     private readonly account: (userId: string) => Promise<{ token: string; email: string; plan: string }>,
+    /** with isolation: the system user id each account's studio runs as */
+    private readonly uidFor: (userId: string) => number = () => {
+      throw new Error('No user ids without isolation');
+    },
   ) {}
+
+  /** HUB_DATA: reachable by studios (to their own folders), listable by nobody but the hub. */
+  private prepareRoot() {
+    const users = path.join(this.cfg.data, 'users');
+    const shared = path.join(this.cfg.data, 'shared-cache');
+    const logs = path.join(this.cfg.data, 'logs');
+    for (const d of [this.cfg.data, users, shared, logs]) fs.mkdirSync(d, { recursive: true });
+    if (!this.cfg.isolate) return;
+    const mine = (d: string) => fs.statSync(d).uid === process.getuid!();
+    if (mine(this.cfg.data)) fs.chmodSync(this.cfg.data, 0o711);
+    if (mine(users)) fs.chmodSync(users, 0o711);
+    if (mine(logs)) fs.chmodSync(logs, 0o700);
+    // the render bundle and AI models: shared by the studios' group, new files keep the group
+    if (mine(shared)) {
+      fs.chownSync(shared, process.getuid!(), this.cfg.studioGid);
+      fs.chmodSync(shared, 0o2770);
+    }
+  }
 
   startReaper(everyMs = 60_000) {
     this.timer = setInterval(() => void this.reap(), everyMs);
@@ -98,12 +104,28 @@ export class Studios {
     const dir = userDir(this.cfg, userId);
     const dataDir = path.join(dir, 'data');
     const account = await this.account(userId);
-    await seedSettings(dataDir, account, this.cfg);
+    this.prepareRoot();
+    const uid = this.cfg.isolate ? this.uidFor(userId) : null;
+    // the person's folder: created private (700), then handed to their studio's own system user
+    // (the hub needs only CAP_CHOWN for that, never to change or read anything inside later)
+    for (const d of [dir, dataDir, path.join(dir, 'tmp')]) {
+      if (!fs.existsSync(d)) fs.mkdirSync(d, { mode: 0o700 });
+      if (uid !== null && fs.statSync(d).uid !== uid) {
+        fs.chmodSync(d, 0o700);
+        fs.chownSync(d, uid, this.cfg.studioGid);
+      }
+    }
     const port = await freePort();
+    const secret = crypto.randomBytes(24).toString('base64url');
+    const handed: HostedAccount = { ...account, renderConcurrency: this.cfg.renderConcurrency, youtubeApiKey: this.cfg.youtubeApiKey || undefined };
     const env: NodeJS.ProcessEnv = {};
     for (const k of PASS_ENV) if (process.env[k]) env[k] = process.env[k];
     Object.assign(env, {
       NODE_ENV: 'production',
+      HOME: dir,
+      TMPDIR: path.join(dir, 'tmp'),
+      CUTROOM_HOSTED_ACCOUNT: JSON.stringify(handed),
+      CUTROOM_STUDIO_SECRET: secret,
       // one heavy project can't take the whole server's memory
       NODE_OPTIONS: `--max-old-space-size=${Number(process.env.STUDIO_MEMORY_MB) || 3072}`,
       DIRECTOR_DATA_DIR: dataDir,
@@ -116,18 +138,23 @@ export class Studios {
       // Cutroom's Google sign-in for YouTube uploads (one for the whole website)
       ...(this.cfg.googleClientId && this.cfg.googleClientSecret ? { CUTROOM_GOOGLE_CLIENT_ID: this.cfg.googleClientId, CUTROOM_GOOGLE_CLIENT_SECRET: this.cfg.googleClientSecret } : {}),
     });
-    const log = fs.openSync(path.join(dir, 'studio.log'), 'w');
-    const child = spawn(process.execPath, [path.join(APP_ROOT, 'bin', 'director.mjs'), 'start', '--port', String(port), '--host', '127.0.0.1', '--no-open'], { cwd: APP_ROOT, env, stdio: ['ignore', log, log] });
+    const logFile = path.join(this.cfg.data, 'logs', `${userId}.log`);
+    const log = fs.openSync(logFile, 'w', 0o600);
+    const app = [process.execPath, path.join(APP_ROOT, 'bin', 'director.mjs'), 'start', '--port', String(port), '--host', '127.0.0.1', '--no-open'];
+    // isolated: become the studio's own user, with no capabilities and no way to gain any
+    const [cmd, ...args] =
+      uid !== null ? ['setpriv', `--reuid=${uid}`, `--regid=${this.cfg.studioGid}`, '--clear-groups', '--inh-caps=-all', '--ambient-caps=-all', '--no-new-privs', '--', ...app] : app;
+    const child = spawn(cmd!, args, { cwd: APP_ROOT, env, stdio: ['ignore', log, log] });
     fs.closeSync(log);
-    const studio: Studio = { userId, port, child, lastSeen: Date.now(), streams: 0, startedAt: Date.now() };
+    const studio: Studio = { userId, port, secret, child, lastSeen: Date.now(), streams: 0, startedAt: Date.now() };
     child.on('exit', () => {
       if (this.running.get(userId) === studio) this.running.delete(userId);
     });
     const t0 = Date.now();
     while (Date.now() - t0 < this.cfg.startTimeoutMs) {
-      if (child.exitCode !== null) throw new Error(`Your studio could not start (see ${path.join(dir, 'studio.log')})`);
+      if (child.exitCode !== null) throw new Error(`Your studio could not start (see ${logFile})`);
       try {
-        if ((await fetch(`http://127.0.0.1:${port}/api/health`)).ok) {
+        if ((await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { [STUDIO_HEADER]: secret } })).ok) {
           this.running.set(userId, studio);
           return studio;
         }
@@ -142,7 +169,7 @@ export class Studios {
 
   private async busy(s: Studio) {
     try {
-      const r = (await (await fetch(`http://127.0.0.1:${s.port}/api/hosted/status`, { signal: AbortSignal.timeout(5000) })).json()) as { busy?: boolean };
+      const r = (await (await fetch(`http://127.0.0.1:${s.port}/api/hosted/status`, { headers: { [STUDIO_HEADER]: s.secret }, signal: AbortSignal.timeout(5000) })).json()) as { busy?: boolean };
       return Boolean(r.busy);
     } catch {
       return false;

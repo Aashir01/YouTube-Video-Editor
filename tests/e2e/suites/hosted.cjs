@@ -159,6 +159,24 @@ const signUp = async (page, email) => {
   check(peek.status >= 400, "nor open them by id");
   const health = await (await fetch(`${HUB}/hub/health`)).json();
   check(health.studios === 2, 'each person has their own studio running');
+
+  // 6b) isolation: each studio is its own system user, and can't reach the other's files or API
+  if (process.getuid?.() === 0) {
+    const { execFileSync, spawnSync } = require('child_process');
+    const users = path.join(DATA, 'web', 'users');
+    const dirs = fs.readdirSync(users).map((u) => ({ u, st: fs.statSync(path.join(users, u)) }));
+    check(dirs.length === 2 && dirs[0].st.uid !== dirs[1].st.uid && dirs.every((d) => d.st.uid >= 200000 && (d.st.mode & 0o777) === 0o700), `each person's folder belongs to their studio's own user, closed to others (${dirs.map((d) => `${d.st.uid} ${(d.st.mode & 0o777).toString(8)}`).join(', ')})`);
+    const procs = execFileSync('ps', ['-eo', 'uid=,args='], { encoding: 'utf8' }).split('\n').filter((l) => l.includes('director.mjs start') && !l.includes('setpriv'));
+    const studioProcs = procs.map((l) => ({ uid: Number(l.trim().split(/\s+/)[0]), port: Number(/--port (\d+)/.exec(l)?.[1]) })).filter((p) => p.uid >= 200000);
+    check(studioProcs.length === 2 && new Set(studioProcs.map((p) => p.uid)).size === 2, `the studios run as those users (${studioProcs.map((p) => p.uid).join(', ')})`);
+    const [a, b] = dirs;
+    const peekB = spawnSync('setpriv', [`--reuid=${a.st.uid}`, '--regid=200000', '--clear-groups', 'cat', path.join(users, b.u, 'data', 'settings.json')], { encoding: 'utf8' });
+    check(peekB.status !== 0 && /Permission denied/.test(peekB.stderr), "one studio's user can't read another's files");
+    const direct = await fetch(`http://127.0.0.1:${studioProcs[0].port}/api/projects`).catch(() => null);
+    check(direct?.status === 403, 'a studio refuses requests that did not come through the website');
+    const logs = fs.readdirSync(path.join(DATA, 'web', 'logs'));
+    check(logs.length === 2, 'their logs stay with the website');
+  }
   await other.close();
 
   // 7) sign out

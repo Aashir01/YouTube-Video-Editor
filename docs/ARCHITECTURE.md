@@ -341,7 +341,8 @@ When an engine gives no word timings, the voiceover is transcribed for alignment
 
 - **The website** (`src/hub`, [WEB.md](WEB.md)):
   - **Sign-in:** a hub signs people in with Cutroom Cloud accounts, using an HttpOnly session cookie. The Cloud token stays on the server.
-  - **Studios:** the hub starts one studio per person: the normal app with `CUTROOM_HOSTED=1`, its own data folder, and the person's Cutroom AI sign-in written into its settings. It then streams that person's requests to the studio.
+  - **Studios:** the hub starts one studio per person: the normal app with `CUTROOM_HOSTED=1`, its own data folder, and the person's Cutroom AI sign-in, which the studio writes into its own settings. It then streams that person's requests to the studio.
+  - **Isolation:** with `HUB_ISOLATE`, each studio runs as its own system user through `setpriv`, with no capabilities and no new privileges, and its folder is closed to everyone else (mode 700). A per-studio secret header means only the hub can talk to it.
   - **Idle studios** are stopped unless `/api/hosted/status` says they are busy.
   - **Website mode** (`src/server/hosted.ts`):
     - turns off MCP;

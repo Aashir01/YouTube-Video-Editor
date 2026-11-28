@@ -26,7 +26,9 @@ export class Sessions {
     this.db = new DatabaseSync(file);
     this.db.exec(`PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, email TEXT NOT NULL, token TEXT NOT NULL, created_at INTEGER NOT NULL, last_seen INTEGER NOT NULL);
-      CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);`);
+      CREATE INDEX IF NOT EXISTS sessions_user ON sessions(user_id);
+      CREATE TABLE IF NOT EXISTS uids (user_id TEXT PRIMARY KEY, uid INTEGER NOT NULL UNIQUE);`);
+    if (file !== ':memory:') for (const f of [file, `${file}-wal`, `${file}-shm`]) if (fs.existsSync(f)) fs.chmodSync(f, 0o600);
   }
 
   create(s: Omit<Session, 'createdAt'>): string {
@@ -51,6 +53,16 @@ export class Sessions {
   latestToken(userId: string): string | null {
     const r = this.db.prepare('SELECT token FROM sessions WHERE user_id = ? ORDER BY created_at DESC LIMIT 1').get(userId) as { token: string } | undefined;
     return r?.token ?? null;
+  }
+
+  /** The system user id an account's studio runs as (given out once, from `base` up). */
+  uidFor(userId: string, base: number): number {
+    const r = this.db.prepare('SELECT uid FROM uids WHERE user_id = ?').get(userId) as { uid: number } | undefined;
+    if (r) return Number(r.uid);
+    const max = this.db.prepare('SELECT MAX(uid) AS m FROM uids').get() as { m: number | null };
+    const uid = Math.max(base, Number(max.m ?? base - 1) + 1);
+    this.db.prepare('INSERT INTO uids (user_id, uid) VALUES (?, ?)').run(userId, uid);
+    return uid;
   }
 
   /** End every session of an account (after a password reset). */
