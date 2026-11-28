@@ -51,7 +51,7 @@ A small VPS is plenty to start with: Cloud only relays requests and writes small
    }
    ```
 
-4. Back up the database daily. Run `sqlite3 /var/lib/cutroom/cloud.db ".backup /backups/cloud-$(date +%F).db"`: it is safe while Cloud is running.
+4. Back up the database. The setup scripts install a nightly backup (`/usr/local/sbin/cutroom-backup`, 7 days kept in `/var/backups/cutroom`), which is safe while Cloud is running. Also turn on your provider's server backups; see [WEB.md](WEB.md#backups).
 
 ## Plans and credits
 
@@ -169,6 +169,32 @@ There is no registered business yet, so payments start manual:
 - **Checkout links:** set one per product, `CHECKOUT_URL_<PRODUCT>`. The app adds the buyer's `?email=`.
 - **Webhook:** add a webhook route that verifies the provider's signature and calls `ledger.purchase(userId, product, transactionId)`, which applies each transaction only once.
 - **Regional prices** (for example $3 in South Asia, more elsewhere) are set in the payment provider.
+
+## Password reset by email
+
+"Forgot your password?" (on the website, and in the app's sign-in) emails a one-time link that works for an hour.
+
+**How it behaves:**
+
+- **Privacy:** the answer is the same whether or not the email has an account.
+- **Limits:** at most 3 requests an hour per account, and 10 per network.
+- **After a reset:** every device is signed out, and the person is signed in with the new password.
+
+**Setting it up:**
+
+1. Create a free account at [resend.com](https://resend.com) and add your domain (for example `aashirnoman.dev`). Resend shows a few DNS records; add them where your domain's DNS is managed, and wait for it to say *Verified*.
+2. Create an API key in Resend.
+3. In `.env.cloud`:
+
+   ```
+   PUBLIC_WEB_URL=https://cutroom.aashirnoman.dev
+   RESEND_API_KEY=re_...
+   MAIL_FROM=Cutroom <no-reply@aashirnoman.dev>
+   ```
+
+4. Run `systemctl restart cutroom-cloud`.
+
+**Without a key:** reset emails are printed to the Cloud's log (`journalctl -u cutroom-cloud`). You can still hand a link over by hand in an emergency.
 
 ## Security
 

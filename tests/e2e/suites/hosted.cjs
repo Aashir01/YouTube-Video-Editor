@@ -3,7 +3,7 @@
 // none of the first one's work; the website's safety limits hold; sign out.
 const fs = require('fs');
 const path = require('path');
-const { check, launch, media, OUT, DATA } = require('../lib.cjs');
+const { check, launch, media, OUT, DATA, LLM_LOG } = require('../lib.cjs');
 
 const HUB = process.env.CUTROOM_E2E_HUB;
 const inPage = (page, url, init = {}) =>
@@ -101,6 +101,28 @@ const signUp = async (page, email) => {
     check(k4.status >= 400 && /desktop app/.test(JSON.stringify(k4.body)), '4K renders are left to the desktop app');
   });
 
+  // 4c) YouTube: one click with Cutroom's own Google sign-in, then an upload
+  await page.evaluate(() => window.cutroom.store.getState().openSettings('youtube'));
+  const connect = page.getByRole('button', { name: 'Connect your YouTube channel' });
+  await connect.waitFor({ timeout: 10000 });
+  check(!(await page.getByText('Client secret').isVisible()), 'YouTube needs no Google project of your own on the website');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), connect.click()]);
+  await popup.getByText('YouTube connected').waitFor({ timeout: 20000 });
+  await popup.close().catch(() => undefined);
+  const google = fs.readFileSync(LLM_LOG, 'utf8').split('\n').filter((l) => l.startsWith('GOOGLE ')).map((l) => JSON.parse(l.slice(7))).at(-1);
+  check(google?.client_id === 'cutroom-web-client' && google.redirect_uri === `${HUB}/api/youtube/callback`, `Google sign-in uses Cutroom's client and comes back to the website (${google?.redirect_uri})`);
+  await page.getByText('Connected: Test Channel').waitFor({ timeout: 10000 });
+  check(true, 'the channel shows as connected');
+  await page.keyboard.press('Escape');
+  const ytBefore = fs.readFileSync(LLM_LOG, 'utf8').split('\n').filter((l) => l.startsWith('YT ')).length;
+  await inPage(page, `/api/projects/${pid}/youtube/upload`, json({ renderId: rec.body.id, privacy: 'private' }));
+  let uploaded = null;
+  for (let i = 0; i < 30 && !uploaded; i++) {
+    await page.waitForTimeout(500);
+    uploaded = fs.readFileSync(LLM_LOG, 'utf8').split('\n').filter((l) => l.startsWith('YT ')).slice(ytBefore).map((l) => JSON.parse(l.slice(3))).find((u) => u.kind === 'video') ?? null;
+  }
+  check(uploaded && uploaded.bytes > 1000 && uploaded.status.privacyStatus === 'private', 'a render uploads to YouTube from the website');
+
   // 5) the website's limits
   await expectFailures(3, async () => {
   const big = await page.evaluate(async (id) => {
@@ -137,18 +159,61 @@ const signUp = async (page, email) => {
   check(peek.status >= 400, "nor open them by id");
   const health = await (await fetch(`${HUB}/hub/health`)).json();
   check(health.studios === 2, 'each person has their own studio running');
+
+  // 6b) isolation: each studio is its own system user, and can't reach the other's files or API
+  if (process.getuid?.() === 0) {
+    const { execFileSync, spawnSync } = require('child_process');
+    const users = path.join(DATA, 'web', 'users');
+    const dirs = fs.readdirSync(users).map((u) => ({ u, st: fs.statSync(path.join(users, u)) }));
+    check(dirs.length === 2 && dirs[0].st.uid !== dirs[1].st.uid && dirs.every((d) => d.st.uid >= 200000 && (d.st.mode & 0o777) === 0o700), `each person's folder belongs to their studio's own user, closed to others (${dirs.map((d) => `${d.st.uid} ${(d.st.mode & 0o777).toString(8)}`).join(', ')})`);
+    const procs = execFileSync('ps', ['-eo', 'uid=,args='], { encoding: 'utf8' }).split('\n').filter((l) => l.includes('director.mjs start') && !l.includes('setpriv'));
+    const studioProcs = procs.map((l) => ({ uid: Number(l.trim().split(/\s+/)[0]), port: Number(/--port (\d+)/.exec(l)?.[1]) })).filter((p) => p.uid >= 200000);
+    check(studioProcs.length === 2 && new Set(studioProcs.map((p) => p.uid)).size === 2, `the studios run as those users (${studioProcs.map((p) => p.uid).join(', ')})`);
+    const [a, b] = dirs;
+    const peekB = spawnSync('setpriv', [`--reuid=${a.st.uid}`, '--regid=200000', '--clear-groups', 'cat', path.join(users, b.u, 'data', 'settings.json')], { encoding: 'utf8' });
+    check(peekB.status !== 0 && /Permission denied/.test(peekB.stderr), "one studio's user can't read another's files");
+    const direct = await fetch(`http://127.0.0.1:${studioProcs[0].port}/api/projects`).catch(() => null);
+    check(direct?.status === 403, 'a studio refuses requests that did not come through the website');
+    const logs = fs.readdirSync(path.join(DATA, 'web', 'logs'));
+    check(logs.length === 2, 'their logs stay with the website');
+  }
   await other.close();
 
   // 7) sign out
   await page.goto(`${HUB}/logout`);
   await page.getByRole('button', { name: 'Sign in' }).waitFor({ timeout: 10000 });
   await expectFailures(1, async () => check((await inPage(page, '/api/projects')).status === 401, 'after signing out the studio is closed to this browser'));
+
+  // 8) forgot the password: an email with a one-time link, a new password, signed in again
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await page.getByLabel('Email').fill('web-a@example.com');
+  await page.getByRole('button', { name: 'Send the reset link' }).click();
+  await page.getByText('Check your email').waitFor({ timeout: 10000 });
+  const mails = fs.readFileSync(process.env.CUTROOM_E2E_MAIL, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const mail = mails.reverse().find((m) => m.to === 'web-a@example.com');
+  const link = /(http\S+\/reset\?code=\S+)/.exec(mail?.text ?? '')?.[1];
+  check(mail?.subject === 'Reset your Cutroom password' && Boolean(link), 'a reset email with a link is sent');
+  await page.goto(link);
+  await page.getByLabel('New password').fill('a brand new password');
+  await page.getByLabel('The same again').fill('a brand new password');
+  await page.getByRole('button', { name: 'Save and sign in' }).click();
+  await page.getByText('What are we').waitFor({ timeout: 60000 });
+  const back = await inPage(page, '/api/projects');
+  check(back.body.some((p) => p.id === pid), 'with the new password the studio opens again, projects and all');
+  const after = await inPage(page, '/api/settings/test-llm', json({ providerId: 'cutroom', model: 'auto-fast' }));
+  check(after.body.ok === true, "and Cutroom AI works with the studio's new sign-in");
+  await page.goto(link);
+  await page.getByLabel('New password').fill('yet another password');
+  await page.getByLabel('The same again').fill('yet another password');
+  await page.getByRole('button', { name: 'Save and sign in' }).click();
+  await page.getByText('expired or was already used').waitFor({ timeout: 10000 });
+  check(true, 'the link works only once');
+  await page.goto(`${HUB}/logout`);
   await page.getByLabel('Email').fill('web-a@example.com');
   await page.getByLabel('Password').fill('website password 1');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByText('What are we').waitFor({ timeout: 60000 });
-  const back = await inPage(page, '/api/projects');
-  check(back.body.some((p) => p.id === pid), 'signing in again brings back the projects');
+  await page.getByText('Wrong email or password').waitFor({ timeout: 10000 });
+  check(true, 'the old password no longer works');
 
   fs.mkdirSync(OUT, { recursive: true });
   await finish();

@@ -6,13 +6,18 @@
  *   GET  /signup, /login       the sign-in page (also the landing page)
  *   POST /signup, /login       forms; set the session cookie and go to the studio
  *   GET  /logout               end the session
+ *   GET/POST /forgot           ask for a password reset email
+ *   GET/POST /reset?code=      choose a new password (then signed in; other devices signed out)
+ *   GET  /privacy, /terms      the policies (Google asks for them; HUB_DATA/privacy.html or terms.html replace them)
  *   GET  /hub/health           for monitoring
  *   *                          the studio (signed in), else the sign-in page
  */
 import http from 'node:http';
-import { StudioFullError, Studios, type Studio } from './apps';
+import { STUDIO_HEADER, StudioFullError, Studios, type Studio } from './apps';
 import type { HubConfig } from './config';
-import { authPage, messagePage } from './pages';
+import fs from 'node:fs';
+import path from 'node:path';
+import { authPage, forgotPage, legalPage, messagePage, resetPage } from './pages';
 import { SESSION_DAYS, Sessions, type Session } from './sessions';
 
 const COOKIE = 'cutroom_session';
@@ -41,6 +46,7 @@ const readBody = (req: http.IncomingMessage, limit = 64 * 1024) =>
     req.on('error', reject);
   });
 
+/** (a form shown again with a message is a normal page: 200, like any other) */
 const send = (res: http.ServerResponse, status: number, body: string, headers: Record<string, string | string[]> = {}) => {
   res.writeHead(status, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin', ...headers });
   res.end(body);
@@ -80,7 +86,7 @@ export const createHub = ({ cfg, sessions, fetch: f = fetch, ...rest }: HubDeps)
       const r = await cloud<{ email: string; plan: string }>('/account', { token });
       if (!r.ok) throw new Error(r.data.error?.message ?? 'Sign in again');
       return { token, email: r.data.email, plan: r.data.plan };
-    });
+    }, (userId) => sessions.uidFor(userId, cfg.uidBase));
 
   const clientIp = (req: http.IncomingMessage) => {
     const fwd = cfg.trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0]?.trim() : '';
@@ -103,9 +109,9 @@ export const createHub = ({ cfg, sessions, fetch: f = fetch, ...rest }: HubDeps)
         ip: clientIp(req),
       });
     } catch {
-      return send(res, 502, authPage({ mode, email, name, invite, error: 'Cutroom is not reachable right now. Try again in a minute.' }));
+      return send(res, 200, authPage({ mode, email, name, invite, error: 'Cutroom is not reachable right now. Try again in a minute.' }));
     }
-    if (!r.ok || !r.data.token) return send(res, r.status === 429 ? 429 : 400, authPage({ mode, email, name, invite, next, error: r.data.error?.message ?? 'That did not work; try again' }));
+    if (!r.ok || !r.data.token) return send(res, 200, authPage({ mode, email, name, invite, next, error: r.data.error?.message ?? 'That did not work; try again' }));
     const id = sessions.create({ userId: r.data.account.id, email: r.data.account.email, token: r.data.token });
     redirect(res, next, { 'Set-Cookie': sessionCookie(req, id) });
   };
@@ -115,6 +121,7 @@ export const createHub = ({ cfg, sessions, fetch: f = fetch, ...rest }: HubDeps)
     const headers = { ...req.headers };
     delete headers.cookie; // the studio needs no website cookie
     headers['x-forwarded-for'] = clientIp(req);
+    headers[STUDIO_HEADER] = studio.secret;
     const up = http.request({ host: '127.0.0.1', port: studio.port, method: req.method, path: req.url, headers }, (ur) => {
       const stream = String(ur.headers['content-type'] ?? '').includes('text/event-stream');
       if (stream) {
@@ -140,9 +147,36 @@ export const createHub = ({ cfg, sessions, fetch: f = fetch, ...rest }: HubDeps)
     const p = url.pathname;
     try {
       if (p === '/hub/health') return send(res, 200, JSON.stringify({ ok: true, studios: studios.running.size }), { 'Content-Type': 'application/json' });
+      if (p === '/privacy' || p === '/terms') {
+        const kind = p.slice(1) as 'privacy' | 'terms';
+        const custom = fs.existsSync(path.join(cfg.data, `${kind}.html`)) ? fs.readFileSync(path.join(cfg.data, `${kind}.html`), 'utf8') : undefined;
+        const site = `${secure(req) ? 'https' : 'http'}://${req.headers.host ?? 'localhost'}`;
+        return send(res, 200, legalPage(kind, site, cfg.contactEmail || 'the contact address on this site', custom));
+      }
       if (p === '/signup' || p === '/login') {
         if (req.method === 'POST') return await auth(req, res, p.slice(1) as 'signup' | 'login');
         return send(res, 200, authPage({ mode: p.slice(1) as 'signup' | 'login', invite: url.searchParams.get('invite') ?? undefined, next: url.searchParams.get('next') ?? undefined }));
+      }
+      if (p === '/forgot') {
+        if (req.method !== 'POST') return send(res, 200, forgotPage());
+        const email = (new URLSearchParams(await readBody(req)).get('email') ?? '').trim();
+        const r = await cloud<{ message?: string }>('/account/forgot', { body: { email }, ip: clientIp(req) }).catch(() => null);
+        if (!r?.ok) return send(res, 200, forgotPage({ email, error: r?.data.error?.message ?? 'Cutroom is not reachable right now. Try again in a minute.' }));
+        return send(res, 200, messagePage('Check your email', r.data.message ?? 'If an account uses that email, a reset link is on its way.', { href: '/login', label: 'Back to sign in' }));
+      }
+      if (p === '/reset') {
+        if (req.method !== 'POST') return send(res, 200, resetPage({ code: url.searchParams.get('code') ?? '' }));
+        const form = new URLSearchParams(await readBody(req));
+        const code = form.get('code') ?? '';
+        const password = form.get('password') ?? '';
+        if (password !== (form.get('confirm') ?? '')) return send(res, 200, resetPage({ code, error: 'The two passwords are not the same' }));
+        const r = await cloud<{ token: string; account: { id: string; email: string } }>('/account/reset', { body: { code, password, device: 'Cutroom website' }, ip: clientIp(req) }).catch(() => null);
+        if (!r?.ok || !r.data.token) return send(res, 200, resetPage({ code, error: r?.data.error?.message ?? 'That did not work; ask for a new link' }));
+        // the studio still holds a sign-in that the reset just ended: it starts again with the new one
+        studios.stop(r.data.account.id);
+        sessions.deleteUser(r.data.account.id);
+        const id = sessions.create({ userId: r.data.account.id, email: r.data.account.email, token: r.data.token });
+        return redirect(res, '/', { 'Set-Cookie': sessionCookie(req, id) });
       }
       const sid = cookies(req)[COOKIE];
       const session: Session | null = sessions.get(sid);

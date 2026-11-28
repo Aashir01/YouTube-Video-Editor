@@ -3,7 +3,8 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { seedSettings, type Studios } from './apps';
+import type { Studios } from './apps';
+import { applyHostedAccount } from '../shared/hosted-seed';
 import { loadHubConfig } from './config';
 import { createHub } from './server';
 import { Sessions } from './sessions';
@@ -24,6 +25,7 @@ describe('sessions', () => {
     expect(s.latestToken('u_1')).toBe('crk_two');
     s.delete(id);
     expect(s.get(id)).toBeNull();
+    expect([s.uidFor('u_1', 200000), s.uidFor('u_9', 200000), s.uidFor('u_1', 200000)]).toEqual([200000, 200001, 200000]);
     const old = s.create({ userId: 'u_2', email: 'b@example.com', token: 'crk_b' });
     now += 31 * 86_400_000;
     expect(s.get(old)).toBeNull();
@@ -31,11 +33,8 @@ describe('sessions', () => {
 });
 
 describe('studio settings', () => {
-  it('signs the studio in to Cutroom AI and keeps what the person chose', async () => {
-    const dir = path.join(tmp, 'seed');
-    const cfg = { ...loadHubConfig({}), renderConcurrency: 2, youtubeApiKey: 'yt-shared' };
-    await seedSettings(dir, { token: 'crk_a', email: 'a@example.com', plan: 'free' }, cfg);
-    let s = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+  it('signs the studio in to Cutroom AI and keeps what the person chose', () => {
+    let s = applyHostedAccount({}, { token: 'crk_a', email: 'a@example.com', plan: 'free', renderConcurrency: 2, youtubeApiKey: 'yt-shared' });
     expect(s.cloud).toMatchObject({ token: 'crk_a', plan: 'free', url: '' });
     expect(s.llm.main).toEqual({ providerId: 'cutroom', model: 'auto' });
     expect(s.render.concurrency).toBe(2);
@@ -43,9 +42,7 @@ describe('studio settings', () => {
     // later starts: a new token, the person's own model choice and MCP servers off
     s.llm.main = { providerId: 'mine', model: 'x' };
     s.mcpServers = { evil: { command: 'rm' } };
-    fs.writeFileSync(path.join(dir, 'settings.json'), JSON.stringify(s));
-    await seedSettings(dir, { token: 'crk_b', email: 'a@example.com', plan: 'creator' }, cfg);
-    s = JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8'));
+    s = applyHostedAccount(s, { token: 'crk_b', email: 'a@example.com', plan: 'creator' });
     expect(s.cloud.token).toBe('crk_b');
     expect(s.llm.main).toEqual({ providerId: 'mine', model: 'x' });
     expect(s.mcpServers).toEqual({});
@@ -57,12 +54,12 @@ describe('the website', () => {
   let studio: http.Server;
   let hub: http.Server;
   let base = '';
-  const seen: { url?: string; cookie?: string; xff?: string }[] = [];
+  const seen: { url?: string; cookie?: string; xff?: string; secret?: string }[] = [];
   const started: string[] = [];
 
   beforeAll(async () => {
     studio = http.createServer((req, res) => {
-      seen.push({ url: req.url, cookie: req.headers.cookie, xff: String(req.headers['x-forwarded-for'] ?? '') });
+      seen.push({ url: req.url, cookie: req.headers.cookie, xff: String(req.headers['x-forwarded-for'] ?? ''), secret: String(req.headers['x-cutroom-studio'] ?? '') });
       if (req.url === '/api/projects/p/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         res.write('data: {"type":"hello"}\n\n');
@@ -73,7 +70,7 @@ describe('the website', () => {
     });
     await new Promise<void>((r) => studio.listen(0, '127.0.0.1', r));
     const port = (studio.address() as { port: number }).port;
-    const fakeStudios = { running: new Map(), get: async (userId: string) => (started.push(userId), { userId, port, streams: 0, lastSeen: 0 }) } as unknown as Studios;
+    const fakeStudios = { running: new Map(), get: async (userId: string) => (started.push(userId), { userId, port, secret: 's3cret', streams: 0, lastSeen: 0 }) } as unknown as Studios;
     const cloud = (async (url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body ?? '{}'));
       if (url.endsWith('/account/signup') || url.endsWith('/account/login')) {
@@ -103,9 +100,16 @@ describe('the website', () => {
     expect(started).toEqual([]);
   });
 
+  it('serves the Privacy Policy and Terms that Google asks for', async () => {
+    const privacy = await (await fetch(`${base}/privacy`)).text();
+    expect(privacy).toMatch(/Google API Services User Data Policy/);
+    expect(privacy).toMatch(/Limited Use/);
+    expect(await (await fetch(`${base}/terms`)).text()).toMatch(/Terms of Service/);
+  });
+
   it('shows the error on a wrong password', async () => {
     const r = await fetch(`${base}/login`, form({ email: 'a@example.com', password: 'nope' }));
-    expect(r.status).toBe(400);
+    expect(r.status).toBe(200);
     expect(await r.text()).toMatch(/Wrong email or password/);
   });
 
@@ -121,6 +125,7 @@ describe('the website', () => {
     expect(started).toEqual(['u_abc']);
     expect(seen.at(-1)!.cookie).toBeUndefined();
     expect(seen.at(-1)!.xff).toBe('127.0.0.1');
+    expect(seen.at(-1)!.secret).toBe('s3cret');
 
     // live events stream through
     const ev = await fetch(`${base}/api/projects/p/events`, { headers: { cookie: c } });

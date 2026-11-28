@@ -91,6 +91,8 @@ export interface CloudPlans {
   plans: { id: string; name: string; monthlyCredits: number; premium: boolean }[];
   products: { id: string; name: string; price: string; kind: 'plan' | 'pack'; months?: number; credits?: number; note: string; checkoutUrl: string | null }[];
   contactUrl: string | null;
+  /** the website's "forgot password" page */
+  forgotUrl?: string | null;
 }
 
 export interface TemplateInfo {
@@ -254,7 +256,7 @@ export const api = {
   mcpStatus: () => get<{ sessions: number; external: { name: string; status: string; error?: string; tools: string[] }[] }>('/api/mcp/status'),
   skills: () => get<{ name: string; description: string; source: string }[]>('/api/agent/skills'),
 
-  youtubeStatus: () => get<{ hasClient: boolean; connected: boolean; channelTitle: string }>('/api/youtube/status'),
+  youtubeStatus: () => get<{ hasClient: boolean; builtIn?: boolean; connected: boolean; channelTitle: string }>('/api/youtube/status'),
   youtubeDisconnect: () => send('POST', '/api/youtube/disconnect'),
   youtubeUpload: (id: string, body: { renderId: string; privacy: string; publishAt?: string }) => send('POST', `/api/projects/${id}/youtube/upload`, body),
 };

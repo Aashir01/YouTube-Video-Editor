@@ -151,6 +151,15 @@ CREATE TABLE IF NOT EXISTS ledger (
   balance INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS ledger_user ON ledger(user_id, at);
+CREATE TABLE IF NOT EXISTS resets (
+  hash TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  used INTEGER NOT NULL DEFAULT 0,
+  ip TEXT
+);
+CREATE INDEX IF NOT EXISTS resets_user ON resets(user_id, created_at);
 CREATE TABLE IF NOT EXISTS purchases (
   ref TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
@@ -298,6 +307,35 @@ export class Ledger {
 
   revoke(token: string) {
     this.db.prepare('DELETE FROM tokens WHERE hash = ?').run(sha256(token));
+  }
+
+  /**
+   * A one-time password reset code for an account (valid an hour), or null when there is no such
+   * account or it asked too often (the caller says the same either way, so nobody learns who has
+   * an account). At most 3 an hour per account and 10 per network.
+   */
+  createReset(email: string, ip?: string): { code: string; email: string; name: string } | null {
+    const u = this.db.prepare('SELECT id, email, name, disabled FROM users WHERE email = ?').get(normalizeEmail(email)) as { id: string; email: string; name: string; disabled: number } | undefined;
+    const hourAgo = this.now() - 3_600_000;
+    if (ip && Number((this.db.prepare('SELECT COUNT(*) AS n FROM resets WHERE ip = ? AND created_at > ?').get(ip, hourAgo) as { n: number }).n) >= 10) return null;
+    if (!u || u.disabled) return null;
+    if (Number((this.db.prepare('SELECT COUNT(*) AS n FROM resets WHERE user_id = ? AND created_at > ?').get(u.id, hourAgo) as { n: number }).n) >= 3) return null;
+    const code = crypto.randomBytes(32).toString('base64url');
+    this.db.prepare('INSERT INTO resets (hash, user_id, created_at, expires_at, ip) VALUES (?, ?, ?, ?, ?)').run(sha256(code), u.id, this.now(), this.now() + 3_600_000, ip ?? null);
+    return { code, email: u.email, name: u.name };
+  }
+
+  /** Set a new password with a reset code: every device is signed out, and this one signed in. */
+  resetPassword(code: string, password: string, device = '') {
+    if (password.length < 8) throw new CloudError(400, 'weak_password', 'Use a password of at least 8 characters');
+    return this.tx(() => {
+      const r = this.db.prepare('SELECT user_id, expires_at, used FROM resets WHERE hash = ?').get(sha256(code)) as { user_id: string; expires_at: number; used: number } | undefined;
+      if (!r || r.used || r.expires_at < this.now()) throw new CloudError(400, 'bad_reset', 'This reset link has expired or was already used. Ask for a new one.');
+      this.db.prepare('UPDATE resets SET used = 1 WHERE user_id = ?').run(r.user_id);
+      this.db.prepare('UPDATE users SET pass = ? WHERE id = ?').run(hashPassword(password), r.user_id);
+      this.db.prepare('DELETE FROM tokens WHERE user_id = ?').run(r.user_id);
+      return { token: this.newToken(r.user_id, device), account: this.account(r.user_id) };
+    });
   }
 
   idByEmail(email: string) {

@@ -19,6 +19,15 @@ const flag = (v: string | undefined) => /^(1|true|yes)$/i.test(v ?? '');
 export const HOSTED = flag(process.env.CUTROOM_HOSTED);
 export const STORAGE_LIMIT_MB = Number(process.env.CUTROOM_STORAGE_LIMIT_MB) || 0;
 export const RENDER_CONCURRENCY_LIMIT = Number(process.env.CUTROOM_RENDER_CONCURRENCY) || 2;
+/**
+ * The secret the hub sends with every request it passes to this studio. Without it, nothing else
+ * on the server (another studio, a page rendering in a browser) can talk to this studio. The
+ * studio's own render browser gets media with it as a `k` query parameter.
+ */
+export const STUDIO_SECRET = process.env.CUTROOM_STUDIO_SECRET || '';
+delete process.env.CUTROOM_STUDIO_SECRET;
+export const STUDIO_HEADER = 'x-cutroom-studio';
+
 /** where "Sign out" goes on the website */
 export const LOGOUT_URL = '/logout';
 

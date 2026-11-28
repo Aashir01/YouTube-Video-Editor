@@ -57,6 +57,7 @@ if (spawnSync(process.execPath, [path.join(here, 'fixtures.mjs'), fixtures], { s
 
 // 2) a throwaway data folder: no automatic transcription (it would download speech models)
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'cutroom-e2e-'));
+fs.chmodSync(data, 0o711); // website studios (their own users) reach their folders inside
 fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ speech: { autoTranscribe: false } }, null, 2));
 const out = path.join(here, '.out');
 fs.rmSync(out, { recursive: true, force: true });
@@ -75,7 +76,7 @@ children.push(llm);
 const cloudLog = fs.openSync(path.join(out, 'cloud.log'), 'a');
 const cloud = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', path.join(root, 'src', 'cloud', 'main.ts')], {
   cwd: root,
-  env: { ...process.env, CLOUD_PORT: String(cloudPort), CLOUD_HOST: '127.0.0.1', CLOUD_DB: path.join(data, 'cloud', 'cloud.db'), OPENROUTER_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, OPENROUTER_API_KEY: 'fake-upstream-key', ADMIN_TOKEN: ADMIN, CONTACT_URL: 'https://example.com/top-up', SIGNUPS_PER_IP_PER_DAY: '50' },
+  env: { ...process.env, CLOUD_PORT: String(cloudPort), CLOUD_HOST: '127.0.0.1', CLOUD_DB: path.join(data, 'cloud', 'cloud.db'), OPENROUTER_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, OPENROUTER_API_KEY: 'fake-upstream-key', ADMIN_TOKEN: ADMIN, CONTACT_URL: 'https://example.com/top-up', SIGNUPS_PER_IP_PER_DAY: '50', PUBLIC_WEB_URL: hubBase, MAIL_LOG_FILE: path.join(out, 'mail.log') },
   stdio: ['ignore', cloudLog, cloudLog],
 });
 children.push(cloud);
@@ -83,7 +84,22 @@ children.push(cloud);
 const hubLog = fs.openSync(path.join(out, 'hub.log'), 'a');
 const hub = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', path.join(root, 'src', 'hub', 'main.ts')], {
   cwd: root,
-  env: { ...process.env, HUB_PORT: String(hubPort), HUB_DATA: path.join(data, 'web'), CLOUD_URL: cloudBase, STORAGE_FREE_MB: '30', HUB_IDLE_MINUTES: '30' },
+  env: {
+    ...process.env,
+    HUB_PORT: String(hubPort),
+    HUB_DATA: path.join(data, 'web'),
+    CLOUD_URL: cloudBase,
+    STORAGE_FREE_MB: '30',
+    HUB_IDLE_MINUTES: '30',
+    // each studio as its own system user (the runner is root here; on a server the hub gets the capabilities)
+    ...(process.getuid?.() === 0 ? { HUB_ISOLATE: '1' } : {}),
+    // Cutroom's Google sign-in for YouTube, against the scripted Google
+    GOOGLE_CLIENT_ID: 'cutroom-web-client',
+    GOOGLE_CLIENT_SECRET: 'cutroom-web-secret',
+    CUTROOM_GOOGLE_AUTH_URL: `http://127.0.0.1:${llmPort}/o/oauth2/v2/auth`,
+    CUTROOM_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth`,
+    CUTROOM_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`,
+  },
   stdio: ['ignore', hubLog, hubLog],
 });
 children.push(hub);
@@ -132,6 +148,7 @@ try {
         CUTROOM_E2E_CLOUD: cloudBase,
         CUTROOM_E2E_ADMIN: ADMIN,
         CUTROOM_E2E_HUB: hubBase,
+        CUTROOM_E2E_MAIL: path.join(out, 'mail.log'),
       },
     });
     process.stdout.write(r.stdout ?? '');

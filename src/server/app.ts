@@ -4,6 +4,7 @@ import { Hono } from 'hono';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { APP_ROOT } from './config';
 import { api, media } from './routes/api';
+import { STUDIO_HEADER, STUDIO_SECRET } from './hosted';
 
 export interface AppOptions {
   dev: boolean;
@@ -12,6 +13,14 @@ export interface AppOptions {
 
 export const createApp = (opts: AppOptions): Hono => {
   const app = new Hono();
+  if (STUDIO_SECRET) {
+    // a website studio answers only the hub (and its own render browser, for media)
+    app.use('*', async (c, next) => {
+      const media = /^\/(media|renders)\//.test(c.req.path) && c.req.query('k') === STUDIO_SECRET;
+      if (c.req.header(STUDIO_HEADER) !== STUDIO_SECRET && !media) return c.text('Forbidden', 403);
+      await next();
+    });
+  }
   app.route('/api', api);
   app.route('/', media);
   opts.extraRoutes?.(app);

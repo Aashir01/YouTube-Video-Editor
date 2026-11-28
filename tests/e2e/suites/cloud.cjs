@@ -138,7 +138,9 @@ const PER_REQUEST = Math.ceil(((1200 * 2e-6 + 80 * 8e-6) * 1.15) / 0.001 - 1e-9)
   check(true, 'the Creator plan brings 2,000 credits');
   await page.evaluate(() => window.cutroom.store.getState().openSettings('cloud'));
   await page.getByText('Creator plan', { exact: true }).waitFor({ timeout: 10000 });
-  check(await page.getByTestId('cloud-usage').getByText(/Bought: Creator, 1 month/).isVisible(), 'recent use lists the purchase');
+  // the list reloads after the balance changes: wait for it
+  const bought = await page.getByTestId('cloud-usage').getByText(/Bought: Creator, 1 month/).waitFor({ timeout: 10000 }).then(() => true, () => false);
+  check(bought, 'recent use lists the purchase');
   check(await page.getByRole('link', { name: /Ask for this/ }).first().isVisible(), 'plans link to the top-up contact while checkout is not set up');
   await shot('04-creator');
   const paid = await badgeProbe('creator');
