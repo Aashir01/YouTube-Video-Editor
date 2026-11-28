@@ -26,6 +26,13 @@ const SignIn: React.FC<{ status: CloudStatus; onDone: (s: CloudStatus) => void }
   const [referral, setReferral] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(status.error ?? '');
+  const [forgotUrl, setForgotUrl] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .cloudPlans()
+      .then((p) => setForgotUrl(p.forgotUrl ?? null))
+      .catch(() => undefined);
+  }, []);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -74,6 +81,11 @@ const SignIn: React.FC<{ status: CloudStatus; onDone: (s: CloudStatus) => void }
         <button className="btn btn-primary justify-center" disabled={busy || !email || !password}>
           {busy ? <Spinner /> : <Sparkles className="size-4" />} {mode === 'signup' ? 'Create account and get free credits' : 'Sign in'}
         </button>
+        {mode === 'login' && forgotUrl && (
+          <a className="text-center text-[11px] text-accent-2-ink hover:underline" href={forgotUrl} target="_blank" rel="noreferrer">
+            Forgot your password?
+          </a>
+        )}
       </form>
     </Card>
   );

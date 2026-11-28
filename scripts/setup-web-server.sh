@@ -58,6 +58,10 @@ EOF
   chown cutroom:cutroom "$APP_DIR/.env.hub" && chmod 600 "$APP_DIR/.env.hub"
 fi
 mkdir -p "$WEB_DATA" && chown cutroom:cutroom "$WEB_DATA"
+# password reset links point at the website
+if [ -f "$APP_DIR/.env.cloud" ] && ! grep -q '^PUBLIC_WEB_URL=.' "$APP_DIR/.env.cloud"; then
+  sed -i '/^PUBLIC_WEB_URL=/d' "$APP_DIR/.env.cloud" && echo "PUBLIC_WEB_URL=https://$WEB_DOMAIN" >> "$APP_DIR/.env.cloud"
+fi
 
 echo "== 5/7 Keep it running (systemd), memory capped below the server's"
 MEM_MB=$(awk '/MemTotal/ {print int($2/1024*0.85)}' /proc/meminfo)

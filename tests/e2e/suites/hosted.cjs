@@ -143,12 +143,37 @@ const signUp = async (page, email) => {
   await page.goto(`${HUB}/logout`);
   await page.getByRole('button', { name: 'Sign in' }).waitFor({ timeout: 10000 });
   await expectFailures(1, async () => check((await inPage(page, '/api/projects')).status === 401, 'after signing out the studio is closed to this browser'));
+
+  // 8) forgot the password: an email with a one-time link, a new password, signed in again
+  await page.getByRole('link', { name: 'Forgot your password?' }).click();
+  await page.getByLabel('Email').fill('web-a@example.com');
+  await page.getByRole('button', { name: 'Send the reset link' }).click();
+  await page.getByText('Check your email').waitFor({ timeout: 10000 });
+  const mails = fs.readFileSync(process.env.CUTROOM_E2E_MAIL, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const mail = mails.reverse().find((m) => m.to === 'web-a@example.com');
+  const link = /(http\S+\/reset\?code=\S+)/.exec(mail?.text ?? '')?.[1];
+  check(mail?.subject === 'Reset your Cutroom password' && Boolean(link), 'a reset email with a link is sent');
+  await page.goto(link);
+  await page.getByLabel('New password').fill('a brand new password');
+  await page.getByLabel('The same again').fill('a brand new password');
+  await page.getByRole('button', { name: 'Save and sign in' }).click();
+  await page.getByText('What are we').waitFor({ timeout: 60000 });
+  const back = await inPage(page, '/api/projects');
+  check(back.body.some((p) => p.id === pid), 'with the new password the studio opens again, projects and all');
+  const after = await inPage(page, '/api/settings/test-llm', json({ providerId: 'cutroom', model: 'auto-fast' }));
+  check(after.body.ok === true, "and Cutroom AI works with the studio's new sign-in");
+  await page.goto(link);
+  await page.getByLabel('New password').fill('yet another password');
+  await page.getByLabel('The same again').fill('yet another password');
+  await page.getByRole('button', { name: 'Save and sign in' }).click();
+  await page.getByText('expired or was already used').waitFor({ timeout: 10000 });
+  check(true, 'the link works only once');
+  await page.goto(`${HUB}/logout`);
   await page.getByLabel('Email').fill('web-a@example.com');
   await page.getByLabel('Password').fill('website password 1');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await page.getByText('What are we').waitFor({ timeout: 60000 });
-  const back = await inPage(page, '/api/projects');
-  check(back.body.some((p) => p.id === pid), 'signing in again brings back the projects');
+  await page.getByText('Wrong email or password').waitFor({ timeout: 10000 });
+  check(true, 'the old password no longer works');
 
   fs.mkdirSync(OUT, { recursive: true });
   await finish();

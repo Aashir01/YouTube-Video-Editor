@@ -21,6 +21,10 @@
  *   REFERRAL_MONTHLY_CAP       most activity rewards an inviter gets a month (default 10)
  *   CHECKOUT_URL_<PRODUCT>     payment link per product, e.g. CHECKOUT_URL_CREATOR_MONTH
  *   TRUST_PROXY                set when behind a reverse proxy (client IPs from X-Forwarded-For)
+ *   PUBLIC_WEB_URL             the website (password reset links go there), e.g. https://cutroom.example.com
+ *   RESEND_API_KEY             send email with Resend (password resets)
+ *   MAIL_FROM                  the sender, e.g. "Cutroom <no-reply@example.com>" (a domain verified in Resend)
+ *   MAIL_LOG_FILE              write emails to this file instead (tests, or before email is set up)
  *   CONTACT_URL                where to ask for a manual top-up (WhatsApp, email) until checkout links exist
  */
 import fs from 'node:fs';
@@ -61,6 +65,10 @@ export interface CloudConfig {
   maxConcurrent: number;
   checkoutUrls: Record<string, string>;
   contactUrl: string;
+  publicWebUrl: string;
+  resendApiKey: string;
+  mailFrom: string;
+  mailLogFile: string;
 }
 
 export const loadCloudConfig = (env: NodeJS.ProcessEnv = process.env): CloudConfig => ({
@@ -92,4 +100,8 @@ export const loadCloudConfig = (env: NodeJS.ProcessEnv = process.env): CloudConf
       .map(([k, v]) => [k.slice('CHECKOUT_URL_'.length).toLowerCase(), v!]),
   ),
   contactUrl: env.CONTACT_URL || '',
+  publicWebUrl: (env.PUBLIC_WEB_URL || '').replace(/\/+$/, ''),
+  resendApiKey: env.RESEND_API_KEY || '',
+  mailFrom: env.MAIL_FROM || 'Cutroom <onboarding@resend.dev>',
+  mailLogFile: env.MAIL_LOG_FILE || '',
 });

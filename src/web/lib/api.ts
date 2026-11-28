@@ -91,6 +91,8 @@ export interface CloudPlans {
   plans: { id: string; name: string; monthlyCredits: number; premium: boolean }[];
   products: { id: string; name: string; price: string; kind: 'plan' | 'pack'; months?: number; credits?: number; note: string; checkoutUrl: string | null }[];
   contactUrl: string | null;
+  /** the website's "forgot password" page */
+  forgotUrl?: string | null;
 }
 
 export interface TemplateInfo {

@@ -7,6 +7,8 @@
  *   POST /v1/account/signup               { email, password, name?, device?, referral? } -> { token, account }
  *   POST /v1/account/login                { email, password, device? } -> { token, account }
  *   POST /v1/account/logout               (token) forget this token
+ *   POST /v1/account/forgot               { email } -> emails a reset link (same answer whether the account exists)
+ *   POST /v1/account/reset                { code, password, device? } -> { token, account }; other devices signed out
  *   GET  /v1/account                      (token) plan and credits
  *   GET  /v1/account/usage?limit=50       (token) ledger and this period's totals
  *   POST /v1/chat/completions             (token) OpenAI-compatible, billed in credits
@@ -26,12 +28,14 @@ import type { CloudModel } from './catalog';
 import { handleChat, openaiError } from './gateway';
 import { CloudError, type Ledger } from './ledger';
 import { PRODUCTS, plansOf } from './plans';
+import { createMailer, type Mailer } from './mail';
 
 export interface CloudDeps {
   cfg: CloudConfig;
   ledger: Ledger;
   catalog: CloudModel[];
   fetch?: typeof fetch;
+  mail?: Mailer;
 }
 
 type Env = { Variables: { userId: string; token: string } };
@@ -55,6 +59,7 @@ const same = (a: string, b: string) => {
 
 export const createCloudApp = (deps: CloudDeps) => {
   const { cfg, ledger, catalog } = deps;
+  const mail = deps.mail ?? createMailer(cfg);
   const app = new Hono<Env>();
   const failedLogins = new Map<string, { n: number; until: number }>();
 
@@ -101,6 +106,7 @@ export const createCloudApp = (deps: CloudDeps) => {
       plans: Object.values(plans),
       products: PRODUCTS.map((p) => ({ ...p, checkoutUrl: cfg.checkoutUrls[p.id] ?? null })),
       contactUrl: cfg.contactUrl || null,
+      forgotUrl: cfg.publicWebUrl ? `${cfg.publicWebUrl}/forgot` : null,
     });
   });
 
@@ -126,6 +132,28 @@ export const createCloudApp = (deps: CloudDeps) => {
       if (err instanceof CloudError && err.code === 'bad_login') failedLogins.set(ip, { n: (f && f.until > Date.now() ? f.n : 0) + 1, until: Date.now() + 15 * 60_000 });
       throw err;
     }
+  });
+
+  app.post('/v1/account/forgot', async (c) => {
+    const { email } = z.object({ email: z.string().max(200) }).parse(await c.req.json());
+    if (!cfg.publicWebUrl) return c.json({ error: { message: 'Password reset is not set up on this server yet; contact support', code: 'not_configured' } }, 503);
+    const r = ledger.createReset(email, clientIp(c, cfg.trustProxy));
+    if (r) {
+      const link = `${cfg.publicWebUrl}/reset?code=${encodeURIComponent(r.code)}`;
+      const hello = r.name ? `Hi ${r.name},` : 'Hi,';
+      await mail({
+        to: r.email,
+        subject: 'Reset your Cutroom password',
+        text: `${hello}\n\nSomeone (hopefully you) asked to reset the password of your Cutroom account. Choose a new one here (the link works for an hour, once):\n\n${link}\n\nIf it wasn't you, ignore this email: your password stays the same.\n\nCutroom`,
+        html: `<p>${hello}</p><p>Someone (hopefully you) asked to reset the password of your Cutroom account. The link works for an hour, once:</p><p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#ff5a1f;color:#fff;border-radius:8px;text-decoration:none;font-weight:600">Choose a new password</a></p><p style="color:#666">If it wasn't you, ignore this email: your password stays the same.</p><p>Cutroom</p>`,
+      }).catch((err) => console.error('[cloud] reset email failed:', (err as Error).message));
+    }
+    return c.json({ ok: true, message: 'If an account uses that email, a reset link is on its way. Check your inbox (and spam).' });
+  });
+
+  app.post('/v1/account/reset', async (c) => {
+    const b = z.object({ code: z.string().min(10).max(200), password: z.string().min(1).max(200), device: z.string().max(80).optional() }).parse(await c.req.json());
+    return c.json(ledger.resetPassword(b.code, b.password, b.device));
   });
 
   app.post('/v1/account/logout', auth, (c) => {

@@ -66,7 +66,6 @@ Run it again to update. Open studios restart.
 
 ## Not there yet
 
-- **Password reset:** there is no reset by email yet, because Cloud has no email sending. Until then, reset a password by hand or create a new account.
 - **YouTube uploads from the website** need a Google OAuth client of type *Web application*, with `https://<domain>/api/youtube/callback` as its redirect. For everyone to use it, Cutroom needs its own client verified by Google (the upload scope is a sensitive scope). Until then, people download the video and upload it themselves.
 - **Isolation:** all studios run as the same system user. They are separated by folders and by never being reachable from outside, not by the operating system. Running each studio as its own user, or in a container, is the next step for stronger isolation.
 - **Backups:** back up `HUB_DATA` (people's projects and media) along with the Cloud database. A provider snapshot is simplest.
