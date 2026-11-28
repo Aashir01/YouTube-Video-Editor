@@ -13,6 +13,9 @@
  *   RENDER_CONCURRENCY          frames each render works on at once (default 2)
  *   STUDIO_MEMORY_MB            memory each studio's Node process may use (default 3072)
  *   YOUTUBE_API_KEY             optional: a Data API key every studio's idea radar may use
+ *   CONTACT_EMAIL               shown on the Privacy and Terms pages
+ *   GOOGLE_CLIENT_ID/_SECRET    a Google OAuth client ("Web application") so people connect YouTube in one click;
+ *                               its redirect URI is https://<website>/api/youtube/callback
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,6 +47,9 @@ export interface HubConfig {
   maxUploadMb: number;
   renderConcurrency: number;
   youtubeApiKey: string;
+  googleClientId: string;
+  contactEmail: string;
+  googleClientSecret: string;
   /** how long to wait for a studio to start */
   startTimeoutMs: number;
 }
@@ -61,5 +67,8 @@ export const loadHubConfig = (env: NodeJS.ProcessEnv = process.env): HubConfig =
   maxUploadMb: num(env, 'MAX_UPLOAD_MB', 4096),
   renderConcurrency: num(env, 'RENDER_CONCURRENCY', 2),
   youtubeApiKey: env.YOUTUBE_API_KEY || '',
+  googleClientId: env.GOOGLE_CLIENT_ID || '',
+  contactEmail: env.CONTACT_EMAIL || '',
+  googleClientSecret: env.GOOGLE_CLIENT_SECRET || '',
   startTimeoutMs: num(env, 'HUB_START_TIMEOUT_MS', 90_000),
 });

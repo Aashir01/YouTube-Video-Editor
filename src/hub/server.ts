@@ -8,13 +8,16 @@
  *   GET  /logout               end the session
  *   GET/POST /forgot           ask for a password reset email
  *   GET/POST /reset?code=      choose a new password (then signed in; other devices signed out)
+ *   GET  /privacy, /terms      the policies (Google asks for them; HUB_DATA/privacy.html or terms.html replace them)
  *   GET  /hub/health           for monitoring
  *   *                          the studio (signed in), else the sign-in page
  */
 import http from 'node:http';
 import { StudioFullError, Studios, type Studio } from './apps';
 import type { HubConfig } from './config';
-import { authPage, forgotPage, messagePage, resetPage } from './pages';
+import fs from 'node:fs';
+import path from 'node:path';
+import { authPage, forgotPage, legalPage, messagePage, resetPage } from './pages';
 import { SESSION_DAYS, Sessions, type Session } from './sessions';
 
 const COOKIE = 'cutroom_session';
@@ -143,6 +146,12 @@ export const createHub = ({ cfg, sessions, fetch: f = fetch, ...rest }: HubDeps)
     const p = url.pathname;
     try {
       if (p === '/hub/health') return send(res, 200, JSON.stringify({ ok: true, studios: studios.running.size }), { 'Content-Type': 'application/json' });
+      if (p === '/privacy' || p === '/terms') {
+        const kind = p.slice(1) as 'privacy' | 'terms';
+        const custom = fs.existsSync(path.join(cfg.data, `${kind}.html`)) ? fs.readFileSync(path.join(cfg.data, `${kind}.html`), 'utf8') : undefined;
+        const site = `${secure(req) ? 'https' : 'http'}://${req.headers.host ?? 'localhost'}`;
+        return send(res, 200, legalPage(kind, site, cfg.contactEmail || 'the contact address on this site', custom));
+      }
       if (p === '/signup' || p === '/login') {
         if (req.method === 'POST') return await auth(req, res, p.slice(1) as 'signup' | 'login');
         return send(res, 200, authPage({ mode: p.slice(1) as 'signup' | 'login', invite: url.searchParams.get('invite') ?? undefined, next: url.searchParams.get('next') ?? undefined }));

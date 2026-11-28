@@ -169,9 +169,17 @@ http
     req.on('end', async () => {
       try {
         // a scripted YouTube (OAuth token, resumable upload, captions, thumbnails) for publishing tests
+        // Google's consent page: the person says yes, back to the app with a code
+        if (req.method === 'GET' && req.url.startsWith('/o/oauth2/v2/auth')) {
+          const u = new URL(req.url, 'http://x');
+          fs.appendFileSync(LOG, `GOOGLE ${JSON.stringify({ client_id: u.searchParams.get('client_id'), redirect_uri: u.searchParams.get('redirect_uri') })}\n`);
+          res.writeHead(302, { Location: `${u.searchParams.get('redirect_uri')}?code=fake-auth-code&state=${encodeURIComponent(u.searchParams.get('state') ?? '')}` });
+          return res.end();
+        }
         if (req.url.startsWith('/oauth/token')) {
+          const form = new URLSearchParams(raw);
           res.writeHead(200, { 'Content-Type': 'application/json' });
-          return res.end(JSON.stringify({ access_token: 'fake-access-token', expires_in: 3600 }));
+          return res.end(JSON.stringify({ access_token: 'fake-access-token', expires_in: 3600, ...(form.get('grant_type') === 'authorization_code' ? { refresh_token: `fake-refresh-for-${form.get('client_id')}` } : {}) }));
         }
         if (req.method === 'POST' && req.url.startsWith('/upload/youtube/v3/videos')) {
           const id = `vid${++ytSeq}`;
@@ -207,7 +215,9 @@ http
               ? { items: IDEA_VIDEOS.map((v) => ({ id: { videoId: v.id } })) }
               : what === 'videos'
                 ? { items: IDEA_VIDEOS.filter((v) => ids.includes(v.id)).map((v) => ({ id: v.id, snippet: { title: v.title, channelId: v.channel, channelTitle: IDEA_CHANNELS[v.channel].title, publishedAt: v.published, thumbnails: { medium: { url: '' } } }, statistics: { viewCount: String(v.views), likeCount: '10', commentCount: '2' }, contentDetails: { duration: v.duration } })) }
-                : what === 'channels'
+                : what === 'channels' && u.searchParams.get('mine') === 'true'
+                  ? { items: [{ snippet: { title: 'Test Channel' } }] }
+                  : what === 'channels'
                   ? { items: ids.filter((id) => IDEA_CHANNELS[id]).map((id) => ({ id, statistics: IDEA_CHANNELS[id].stats })) }
                   : { items: [{ snippet: { title: 'Test Channel' } }] };
           res.writeHead(200, { 'Content-Type': 'application/json' });

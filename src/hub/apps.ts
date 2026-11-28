@@ -33,7 +33,7 @@ const freePort = () =>
   });
 
 /** What a studio gets from the hub's environment: nothing secret, only what it needs to run. */
-const PASS_ENV = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'FFMPEG_PATH', 'FFPROBE_PATH', 'DIRECTOR_BROWSER', 'REMOTION_BROWSER_EXECUTABLE', 'PLAYWRIGHT_BROWSERS_PATH', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
+const PASS_ENV = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'FFMPEG_PATH', 'FFPROBE_PATH', 'DIRECTOR_BROWSER', 'REMOTION_BROWSER_EXECUTABLE', 'PLAYWRIGHT_BROWSERS_PATH', 'CUTROOM_YOUTUBE_API_BASE', 'CUTROOM_GOOGLE_OAUTH_BASE', 'CUTROOM_GOOGLE_AUTH_URL', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
 
 export const userDir = (cfg: HubConfig, userId: string) => {
   if (!/^[\w-]{3,64}$/.test(userId)) throw new Error('Bad account id');
@@ -113,6 +113,8 @@ export class Studios {
       CUTROOM_STORAGE_LIMIT_MB: String(account.plan === 'free' ? this.cfg.storageFreeMb : this.cfg.storageCreatorMb),
       CUTROOM_MAX_UPLOAD_MB: String(this.cfg.maxUploadMb),
       CUTROOM_RENDER_CONCURRENCY: String(this.cfg.renderConcurrency),
+      // Cutroom's Google sign-in for YouTube uploads (one for the whole website)
+      ...(this.cfg.googleClientId && this.cfg.googleClientSecret ? { CUTROOM_GOOGLE_CLIENT_ID: this.cfg.googleClientId, CUTROOM_GOOGLE_CLIENT_SECRET: this.cfg.googleClientSecret } : {}),
     });
     const log = fs.openSync(path.join(dir, 'studio.log'), 'w');
     const child = spawn(process.execPath, [path.join(APP_ROOT, 'bin', 'director.mjs'), 'start', '--port', String(port), '--host', '127.0.0.1', '--no-open'], { cwd: APP_ROOT, env, stdio: ['ignore', log, log] });

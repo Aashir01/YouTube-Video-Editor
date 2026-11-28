@@ -103,6 +103,13 @@ describe('the website', () => {
     expect(started).toEqual([]);
   });
 
+  it('serves the Privacy Policy and Terms that Google asks for', async () => {
+    const privacy = await (await fetch(`${base}/privacy`)).text();
+    expect(privacy).toMatch(/Google API Services User Data Policy/);
+    expect(privacy).toMatch(/Limited Use/);
+    expect(await (await fetch(`${base}/terms`)).text()).toMatch(/Terms of Service/);
+  });
+
   it('shows the error on a wrong password', async () => {
     const r = await fetch(`${base}/login`, form({ email: 'a@example.com', password: 'nope' }));
     expect(r.status).toBe(200);

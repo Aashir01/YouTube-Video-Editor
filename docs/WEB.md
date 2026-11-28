@@ -56,6 +56,8 @@ Run it again to update. Open studios restart.
 | `RENDER_CONCURRENCY` | 2 | frames each render works on at once |
 | `STUDIO_MEMORY_MB` | 3072 | memory each studio's Node process may use |
 | `YOUTUBE_API_KEY` | | a Data API key every studio's idea radar may use (one shared daily quota) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Cutroom's Google sign-in, so people connect YouTube in one click (see below) |
+| `CONTACT_EMAIL` | | shown on the Privacy and Terms pages |
 
 **Sizing:** an idle studio uses about 150–300 MB. Rendering is CPU-bound and shared between everyone, so with 4 vCPU only a few renders run quickly at the same time.
 
@@ -64,8 +66,33 @@ Run it again to update. Open studios restart.
 - `journalctl -u cutroom-web` shows the hub's log.
 - Each studio's log is `HUB_DATA/users/<account>/studio.log`.
 
+## YouTube uploads (Cutroom's Google sign-in)
+
+With a Google OAuth client set on the website, Settings → YouTube is a single **Connect your YouTube channel** button. People sign in with Google, pick their channel, and can then upload or schedule from Export or the Shorts autopilot. Without one, the section asks each person for their own Google project, as in the desktop app.
+
+**Setting it up** (in [Google Cloud Console](https://console.cloud.google.com/), about 20 minutes):
+
+1. **Project:** create a project, for example "Cutroom". Under **APIs & Services → Library**, enable **YouTube Data API v3**.
+2. **Branding** (Google Auth Platform → Branding):
+   - app name **Cutroom**, a support email and a logo;
+   - home page `https://cutroom.aashirnoman.dev`;
+   - privacy policy `https://cutroom.aashirnoman.dev/privacy`;
+   - terms `https://cutroom.aashirnoman.dev/terms`;
+   - authorized domain `aashirnoman.dev`.
+3. **Audience:** choose **External**.
+4. **Data access:** add the scopes `…/auth/youtube.upload`, `…/auth/youtube.readonly` and `…/auth/youtube.force-ssl` (the last one is for captions).
+5. **Clients:** choose **Create client** → **Web application**, with the authorized redirect URI `https://cutroom.aashirnoman.dev/api/youtube/callback`.
+6. **Connect it to the website:** put the client ID and secret in `.env.hub` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, with `CONTACT_EMAIL` set to your support email. Then run `systemctl restart cutroom-web`.
+
+**Before Google approves:**
+
+- **Testing mode:** the app starts in *Testing*. Only test users you add under **Audience** (up to 100 Google accounts) can connect, and Google makes them re-connect every 7 days.
+- **Approval:** to open it to everyone, choose **Publish app**, then go through verification. Google wants the Privacy and Terms pages, a short video showing the sign-in and an upload, and why each scope is needed. It usually takes a few days to a few weeks.
+- **Upload quota:** the YouTube API gives a project 10,000 quota units a day, and each upload costs about 1,600. That's roughly 6 uploads a day for the whole website. Ask for more with Google's YouTube API quota extension form (an audit) once people start using it.
+
+The Privacy and Terms pages are starting points. Review them, ideally with a lawyer, and replace them by putting your own HTML in `HUB_DATA/privacy.html` and `HUB_DATA/terms.html`.
+
 ## Not there yet
 
-- **YouTube uploads from the website** need a Google OAuth client of type *Web application*, with `https://<domain>/api/youtube/callback` as its redirect. For everyone to use it, Cutroom needs its own client verified by Google (the upload scope is a sensitive scope). Until then, people download the video and upload it themselves.
 - **Isolation:** all studios run as the same system user. They are separated by folders and by never being reachable from outside, not by the operating system. Running each studio as its own user, or in a container, is the next step for stronger isolation.
 - **Backups:** back up `HUB_DATA` (people's projects and media) along with the Cloud database. A provider snapshot is simplest.

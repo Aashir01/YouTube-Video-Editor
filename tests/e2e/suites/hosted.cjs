@@ -3,7 +3,7 @@
 // none of the first one's work; the website's safety limits hold; sign out.
 const fs = require('fs');
 const path = require('path');
-const { check, launch, media, OUT, DATA } = require('../lib.cjs');
+const { check, launch, media, OUT, DATA, LLM_LOG } = require('../lib.cjs');
 
 const HUB = process.env.CUTROOM_E2E_HUB;
 const inPage = (page, url, init = {}) =>
@@ -100,6 +100,28 @@ const signUp = async (page, email) => {
     const k4 = await inPage(page, `/api/projects/${pid}/render`, json({ preset: '4k' }));
     check(k4.status >= 400 && /desktop app/.test(JSON.stringify(k4.body)), '4K renders are left to the desktop app');
   });
+
+  // 4c) YouTube: one click with Cutroom's own Google sign-in, then an upload
+  await page.evaluate(() => window.cutroom.store.getState().openSettings('youtube'));
+  const connect = page.getByRole('button', { name: 'Connect your YouTube channel' });
+  await connect.waitFor({ timeout: 10000 });
+  check(!(await page.getByText('Client secret').isVisible()), 'YouTube needs no Google project of your own on the website');
+  const [popup] = await Promise.all([page.waitForEvent('popup'), connect.click()]);
+  await popup.getByText('YouTube connected').waitFor({ timeout: 20000 });
+  await popup.close().catch(() => undefined);
+  const google = fs.readFileSync(LLM_LOG, 'utf8').split('\n').filter((l) => l.startsWith('GOOGLE ')).map((l) => JSON.parse(l.slice(7))).at(-1);
+  check(google?.client_id === 'cutroom-web-client' && google.redirect_uri === `${HUB}/api/youtube/callback`, `Google sign-in uses Cutroom's client and comes back to the website (${google?.redirect_uri})`);
+  await page.getByText('Connected: Test Channel').waitFor({ timeout: 10000 });
+  check(true, 'the channel shows as connected');
+  await page.keyboard.press('Escape');
+  const ytBefore = fs.readFileSync(LLM_LOG, 'utf8').split('\n').filter((l) => l.startsWith('YT ')).length;
+  await inPage(page, `/api/projects/${pid}/youtube/upload`, json({ renderId: rec.body.id, privacy: 'private' }));
+  let uploaded = null;
+  for (let i = 0; i < 30 && !uploaded; i++) {
+    await page.waitForTimeout(500);
+    uploaded = fs.readFileSync(LLM_LOG, 'utf8').split('\n').filter((l) => l.startsWith('YT ')).slice(ytBefore).map((l) => JSON.parse(l.slice(3))).find((u) => u.kind === 'video') ?? null;
+  }
+  check(uploaded && uploaded.bytes > 1000 && uploaded.status.privacyStatus === 'private', 'a render uploads to YouTube from the website');
 
   // 5) the website's limits
   await expectFailures(3, async () => {
