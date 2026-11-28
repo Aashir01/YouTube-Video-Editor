@@ -120,6 +120,15 @@ EOF
 fi
 systemctl reload caddy || systemctl restart caddy
 
+echo "== Nightly backups (accounts, sessions, projects; 7 days, root only)"
+install -m 755 "$APP_DIR/scripts/backup-cutroom.sh" /usr/local/sbin/cutroom-backup
+cat > /etc/cron.d/cutroom-backup <<EOF
+# Cutroom: nightly backup to /var/backups/cutroom (see scripts/backup-cutroom.sh)
+30 3 * * * root HUB_DATA=$WEB_DATA /usr/local/sbin/cutroom-backup >> /var/log/cutroom-backup.log 2>&1
+EOF
+# the older per-user backup from setup-cloud-server.sh made copies other users could read: replaced
+( crontab -u cutroom -l 2>/dev/null | grep -v 'cloud.db' ) | crontab -u cutroom - || true
+
 echo "== 7/7 Check"
 for i in $(seq 1 30); do curl -fs 127.0.0.1:8080/hub/health >/dev/null && break; sleep 1; done
 echo "Website: $(curl -s 127.0.0.1:8080/hub/health || echo 'not answering yet: journalctl -u cutroom-web -n 50')"
