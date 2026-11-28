@@ -13,6 +13,9 @@
  *   RENDER_CONCURRENCY          frames each render works on at once (default 2)
  *   STUDIO_MEMORY_MB            memory each studio's Node process may use (default 3072)
  *   YOUTUBE_API_KEY             optional: a Data API key every studio's idea radar may use
+ *   HUB_ISOLATE                 run each studio as its own system user (needs CAP_SETUID/SETGID/CHOWN/KILL)
+ *   HUB_UID_BASE                first system user id for studios (default 200000)
+ *   HUB_STUDIO_GID              the group all studios run in, for the shared cache (default 200000)
  *   CONTACT_EMAIL               shown on the Privacy and Terms pages
  *   GOOGLE_CLIENT_ID/_SECRET    a Google OAuth client ("Web application") so people connect YouTube in one click;
  *                               its redirect URI is https://<website>/api/youtube/callback
@@ -49,6 +52,9 @@ export interface HubConfig {
   youtubeApiKey: string;
   googleClientId: string;
   contactEmail: string;
+  isolate: boolean;
+  uidBase: number;
+  studioGid: number;
   googleClientSecret: string;
   /** how long to wait for a studio to start */
   startTimeoutMs: number;
@@ -69,6 +75,9 @@ export const loadHubConfig = (env: NodeJS.ProcessEnv = process.env): HubConfig =
   youtubeApiKey: env.YOUTUBE_API_KEY || '',
   googleClientId: env.GOOGLE_CLIENT_ID || '',
   contactEmail: env.CONTACT_EMAIL || '',
+  isolate: /^(1|true|yes)$/i.test(env.HUB_ISOLATE ?? ''),
+  uidBase: num(env, 'HUB_UID_BASE', 200000),
+  studioGid: num(env, 'HUB_STUDIO_GID', 200000),
   googleClientSecret: env.GOOGLE_CLIENT_SECRET || '',
   startTimeoutMs: num(env, 'HUB_START_TIMEOUT_MS', 90_000),
 });

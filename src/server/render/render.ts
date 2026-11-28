@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { HOSTED, RENDER_CONCURRENCY_LIMIT } from '../hosted';
+import { HOSTED, RENDER_CONCURRENCY_LIMIT, STUDIO_SECRET } from '../hosted';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -37,7 +37,9 @@ export const getServerOrigin = () => serverOrigin;
 
 export const assetUrlMap = (project: Project, base: string): Record<string, string> => {
   const out: Record<string, string> = {};
-  for (const a of project.assets) out[a.id] = `${base}/media/${project.id}/${encodeURIComponent(a.file)}`;
+  // a website studio's render browser shows the studio's key to get media
+  const key = STUDIO_SECRET ? `?k=${encodeURIComponent(STUDIO_SECRET)}` : '';
+  for (const a of project.assets) out[a.id] = `${base}/media/${project.id}/${encodeURIComponent(a.file)}${key}`;
   return out;
 };
 

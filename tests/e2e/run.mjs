@@ -57,6 +57,7 @@ if (spawnSync(process.execPath, [path.join(here, 'fixtures.mjs'), fixtures], { s
 
 // 2) a throwaway data folder: no automatic transcription (it would download speech models)
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'cutroom-e2e-'));
+fs.chmodSync(data, 0o711); // website studios (their own users) reach their folders inside
 fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ speech: { autoTranscribe: false } }, null, 2));
 const out = path.join(here, '.out');
 fs.rmSync(out, { recursive: true, force: true });
@@ -90,6 +91,8 @@ const hub = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '-
     CLOUD_URL: cloudBase,
     STORAGE_FREE_MB: '30',
     HUB_IDLE_MINUTES: '30',
+    // each studio as its own system user (the runner is root here; on a server the hub gets the capabilities)
+    ...(process.getuid?.() === 0 ? { HUB_ISOLATE: '1' } : {}),
     // Cutroom's Google sign-in for YouTube, against the scripted Google
     GOOGLE_CLIENT_ID: 'cutroom-web-client',
     GOOGLE_CLIENT_SECRET: 'cutroom-web-secret',

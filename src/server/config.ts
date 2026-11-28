@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
+import { applyHostedAccount, type HostedAccount } from '../shared/hosted-seed';
 
 export const APP_ROOT = path.resolve(import.meta.dirname, '..', '..');
+const HOSTED_MODE = /^(1|true|yes)$/i.test(process.env.CUTROOM_HOSTED ?? '');
+// website studios: what this studio creates is private to it (and its group, for the shared cache)
+if (HOSTED_MODE) process.umask(0o007);
 export const DATA_DIR = path.resolve(process.env.DIRECTOR_DATA_DIR ?? path.join(APP_ROOT, 'data'));
 export const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
 export const CACHE_DIR = path.join(DATA_DIR, 'cache');
@@ -162,11 +166,21 @@ const parseSettings = (raw: unknown): Settings => {
 };
 
 let current: Settings = (() => {
+  let raw: Record<string, unknown> = {};
   try {
-    return parseSettings(JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')));
+    raw = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
   } catch {
-    return parseSettings({});
+    /* first start */
   }
+  // a website studio: the hub hands over the person's sign-in when it starts the studio
+  const handed = process.env.CUTROOM_HOSTED_ACCOUNT;
+  if (HOSTED_MODE && handed) {
+    delete process.env.CUTROOM_HOSTED_ACCOUNT;
+    const seeded = parseSettings(applyHostedAccount(raw, JSON.parse(handed) as HostedAccount));
+    fs.writeFileSync(SETTINGS_FILE, JSON.stringify(seeded, null, 2), { mode: 0o600 });
+    return seeded;
+  }
+  return parseSettings(raw);
 })();
 
 export const getSavedSettings = (): Settings => current;

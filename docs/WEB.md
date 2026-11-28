@@ -55,6 +55,8 @@ Run it again to update. Open studios restart.
 | `MAX_UPLOAD_MB` | 4096 | largest single upload |
 | `RENDER_CONCURRENCY` | 2 | frames each render works on at once |
 | `STUDIO_MEMORY_MB` | 3072 | memory each studio's Node process may use |
+| `HUB_ISOLATE` | off (on from the setup script) | run each studio as its own system user |
+| `HUB_UID_BASE`, `HUB_STUDIO_GID` | 200000, 200000 | the studios' system user ids and their group |
 | `YOUTUBE_API_KEY` | | a Data API key every studio's idea radar may use (one shared daily quota) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Cutroom's Google sign-in, so people connect YouTube in one click (see below) |
 | `CONTACT_EMAIL` | | shown on the Privacy and Terms pages |
@@ -64,7 +66,19 @@ Run it again to update. Open studios restart.
 **Watching it:**
 - `curl 127.0.0.1:8080/hub/health` shows how many studios are running.
 - `journalctl -u cutroom-web` shows the hub's log.
-- Each studio's log is `HUB_DATA/users/<account>/studio.log`.
+- Each studio's log is `HUB_DATA/logs/<account>.log`.
+
+## Isolation
+
+With `HUB_ISOLATE=1`, which the setup script turns on, each studio runs as its own system user: 200000 and up, one per account, in the `cutroom-studios` group. Even a studio that was broken into can't reach anyone else.
+
+- **Its folder:** `HUB_DATA/users/<account>` belongs to that user with mode 700. Other studios can't open it, and neither can the hub.
+- **No privileges:** a studio starts through `setpriv` with no capabilities and *no new privileges*. Nothing it runs (FFmpeg, the render browser, the AI's tools) can become anyone else.
+- **Secrets stay out of reach:** studios read the app's code, but not `.env.cloud` or `.env.hub` (600), the accounts or sessions databases, or other studios' logs (`HUB_DATA/logs`, readable only by the hub).
+- **A secret per studio:** the hub sends a secret with every request it passes on, and a studio refuses requests without it. Another studio, or a page rendering in a browser, can't talk to it on 127.0.0.1. Its own render browser gets media with the secret as a key.
+- **Shared caches:** studios share only `HUB_DATA/shared-cache` (the render bundle and AI models), through their group.
+- **What the hub may do:** the hub service runs as `cutroom` with just `CAP_SETUID CAP_SETGID CAP_CHOWN CAP_KILL`. That is enough to start each studio as its own user, hand it its folder, and stop it, and nothing more.
+- **The sign-in:** a studio's Cutroom AI sign-in is handed to it when it starts. The studio writes it into its own settings, so the hub never touches a person's files.
 
 ## YouTube uploads (Cutroom's Google sign-in)
 
@@ -94,5 +108,4 @@ The Privacy and Terms pages are starting points. Review them, ideally with a law
 
 ## Not there yet
 
-- **Isolation:** all studios run as the same system user. They are separated by folders and by never being reachable from outside, not by the operating system. Running each studio as its own user, or in a container, is the next step for stronger isolation.
 - **Backups:** back up `HUB_DATA` (people's projects and media) along with the Cloud database. A provider snapshot is simplest.

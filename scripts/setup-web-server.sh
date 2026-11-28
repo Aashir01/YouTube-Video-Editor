@@ -53,6 +53,7 @@ STORAGE_FREE_MB=3000
 STORAGE_CREATOR_MB=30000
 MAX_UPLOAD_MB=4096
 RENDER_CONCURRENCY=2
+HUB_ISOLATE=1
 YOUTUBE_API_KEY=
 EOF
   chown cutroom:cutroom "$APP_DIR/.env.hub" && chmod 600 "$APP_DIR/.env.hub"
@@ -61,6 +62,16 @@ fi
 for key in YOUTUBE_API_KEY GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET CONTACT_EMAIL; do
   grep -q "^$key=" "$APP_DIR/.env.hub" || echo "$key=" >> "$APP_DIR/.env.hub"
 done
+grep -q '^HUB_ISOLATE=' "$APP_DIR/.env.hub" || echo 'HUB_ISOLATE=1' >> "$APP_DIR/.env.hub"
+
+# Isolation: each studio runs as its own system user (200000 and up) in this group. Studios may
+# read the app's code but none of the server's secrets or databases.
+getent group cutroom-studios >/dev/null || groupadd --gid 200000 cutroom-studios
+chmod 711 /home/cutroom
+chmod 600 "$APP_DIR"/.env.* 2>/dev/null || true
+chmod 600 /home/cutroom/*.db /home/cutroom/*.db-* /home/cutroom/backup-*.db 2>/dev/null || true
+mkdir -p /etc/systemd/system/cutroom-cloud.service.d
+printf '[Service]\nUMask=0077\n' > /etc/systemd/system/cutroom-cloud.service.d/private-files.conf
 mkdir -p "$WEB_DATA" && chown cutroom:cutroom "$WEB_DATA"
 # password reset links point at the website
 if [ -f "$APP_DIR/.env.cloud" ] && ! grep -q '^PUBLIC_WEB_URL=.' "$APP_DIR/.env.cloud"; then
@@ -81,6 +92,10 @@ ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning --import tsx src/h
 Restart=always
 RestartSec=3
 MemoryMax=${MEM_MB}M
+# just enough to start each studio as its own user and stop it again; the studios get none
+AmbientCapabilities=CAP_SETUID CAP_SETGID CAP_CHOWN CAP_KILL
+CapabilityBoundingSet=CAP_SETUID CAP_SETGID CAP_CHOWN CAP_KILL
+UMask=0077
 KillMode=mixed
 TimeoutStopSec=20
 

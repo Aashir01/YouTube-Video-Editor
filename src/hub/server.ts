@@ -13,7 +13,7 @@
  *   *                          the studio (signed in), else the sign-in page
  */
 import http from 'node:http';
-import { StudioFullError, Studios, type Studio } from './apps';
+import { STUDIO_HEADER, StudioFullError, Studios, type Studio } from './apps';
 import type { HubConfig } from './config';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,7 +86,7 @@ export const createHub = ({ cfg, sessions, fetch: f = fetch, ...rest }: HubDeps)
       const r = await cloud<{ email: string; plan: string }>('/account', { token });
       if (!r.ok) throw new Error(r.data.error?.message ?? 'Sign in again');
       return { token, email: r.data.email, plan: r.data.plan };
-    });
+    }, (userId) => sessions.uidFor(userId, cfg.uidBase));
 
   const clientIp = (req: http.IncomingMessage) => {
     const fwd = cfg.trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0]?.trim() : '';
@@ -121,6 +121,7 @@ export const createHub = ({ cfg, sessions, fetch: f = fetch, ...rest }: HubDeps)
     const headers = { ...req.headers };
     delete headers.cookie; // the studio needs no website cookie
     headers['x-forwarded-for'] = clientIp(req);
+    headers[STUDIO_HEADER] = studio.secret;
     const up = http.request({ host: '127.0.0.1', port: studio.port, method: req.method, path: req.url, headers }, (ur) => {
       const stream = String(ur.headers['content-type'] ?? '').includes('text/event-stream');
       if (stream) {
