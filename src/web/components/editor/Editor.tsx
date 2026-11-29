@@ -72,7 +72,7 @@ const useShortcuts = () => {
       const mod = e.metaKey || e.ctrlKey;
       if (mod && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        window.dispatchEvent(new CustomEvent('cutroom:palette'));
+        window.dispatchEvent(new CustomEvent('taraash:palette'));
         return;
       }
       if (isTypingTarget(e.target)) return;
@@ -143,7 +143,7 @@ const useShortcuts = () => {
         e.preventDefault();
         s.focusComposer();
       } else if (e.key === '?') {
-        window.dispatchEvent(new CustomEvent('cutroom:shortcuts'));
+        window.dispatchEvent(new CustomEvent('taraash:shortcuts'));
       } else if (/^[1-9]$/.test(e.key) && !e.altKey) {
         if (cutToCamera(Number(e.key) - 1)) e.preventDefault();
       }
@@ -160,7 +160,7 @@ const useAttention = () => {
       if (!document.title.startsWith('● ')) document.title = `● ${document.title}`;
       if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
         try {
-          const n = new Notification(title, { body: body.slice(0, 180), tag: 'cutroom-director' });
+          const n = new Notification(title, { body: body.slice(0, 180), tag: 'taraash-director' });
           n.onclick = () => {
             window.focus();
             n.close();
@@ -177,7 +177,7 @@ const useAttention = () => {
       const status = s.chat.state.status;
       const open = pending(s);
       if (document.hidden) {
-        if (open > lastPending) flag('The Director needs you', 'A question or approval is waiting in Cutroom.');
+        if (open > lastPending) flag('The Director needs you', 'A question or approval is waiting in Taraash.');
         else if ((lastStatus === 'thinking' || lastStatus === 'working') && status === 'idle') {
           const last = [...s.chat.messages].reverse().find((m) => m.role === 'assistant');
           flag('The Director is done', last && last.role === 'assistant' ? last.text.replace(/[*#_`>]/g, '') : 'Your edit is ready.');
@@ -224,7 +224,7 @@ export const Editor: React.FC<{ projectId: string }> = ({ projectId }) => {
   }, [projectId, openProject, closeProject]);
 
   useEffect(() => {
-    if (project) document.title = `${project.name} — Cutroom`;
+    if (project) document.title = `${project.name} — Taraash`;
   }, [project?.name]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // send the topic typed on the home screen as the first message

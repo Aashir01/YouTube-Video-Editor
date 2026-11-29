@@ -164,7 +164,7 @@ export const buildCommands = (): Command[] => {
     { id: 'add-captions', group: 'Add', title: 'Add auto captions', icon: Captions, run: () => void api.runTool(st().projectId!, 'add_captions', { style: { preset: 'bold-pop' } }).then(() => toast.success('Captions added')).catch((e) => toast.error(errorText(e))), keywords: 'subtitles' },
     { id: 'upload', group: 'Add', title: 'Upload media…', icon: Upload, run: () => {
       st().setLeftTab('media');
-      setTimeout(() => window.dispatchEvent(new CustomEvent('cutroom:upload')), 50);
+      setTimeout(() => window.dispatchEvent(new CustomEvent('taraash:upload')), 50);
     }, keywords: 'import file video image' },
     { id: 'rec-voice', group: 'Add', title: 'Record voiceover', icon: Mic, run: () => useStudio.setState({ recorder: 'voice' }), keywords: 'microphone narrate' },
     { id: 'rec-camera', group: 'Add', title: 'Record camera', icon: Camera, run: () => useStudio.setState({ recorder: 'camera' }), keywords: 'webcam facecam' },
@@ -199,7 +199,7 @@ export const buildCommands = (): Command[] => {
     { id: 'p-inspector', group: 'Panels', title: 'Inspector', icon: SlidersHorizontal, run: () => st().setRightTab('inspector') },
     // project
     { id: 'export', group: 'Project', title: 'Export & publish', icon: Download, shortcut: `${mod}E`, run: () => st().setExportOpen(true), keywords: 'render youtube upload mp4' },
-    { id: 'shortcuts', group: 'Project', title: 'Keyboard shortcuts', icon: Keyboard, shortcut: '?', run: () => window.dispatchEvent(new CustomEvent('cutroom:shortcuts')) },
+    { id: 'shortcuts', group: 'Project', title: 'Keyboard shortcuts', icon: Keyboard, shortcut: '?', run: () => window.dispatchEvent(new CustomEvent('taraash:shortcuts')) },
     { id: 's-models', group: 'Project', title: 'Settings: AI models', icon: KeyRound, run: settings('models'), keywords: 'api key llm openai gemini claude' },
     { id: 's-speech', group: 'Project', title: 'Settings: voice & speech', icon: Mic, run: settings('speech'), keywords: 'tts elevenlabs whisper' },
     { id: 's-mcp', group: 'Project', title: 'Settings: MCP & integrations', icon: Plug, run: settings('mcp'), keywords: 'claude code cursor' },

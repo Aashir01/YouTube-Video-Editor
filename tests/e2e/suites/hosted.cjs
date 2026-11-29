@@ -1,11 +1,11 @@
-// The Cutroom website: sign up on the landing page, land in your own studio already signed in to
-// Cutroom AI, use AI credits through it, upload within the storage quota; a second person sees
+// The Taraash website: sign up on the landing page, land in your own studio already signed in to
+// Taraash AI, use AI credits through it, upload within the storage quota; a second person sees
 // none of the first one's work; the website's safety limits hold; sign out.
 const fs = require('fs');
 const path = require('path');
 const { check, launch, media, mailCode, OUT, DATA, LLM_LOG } = require('../lib.cjs');
 
-const HUB = process.env.CUTROOM_E2E_HUB;
+const HUB = process.env.TARAASH_E2E_HUB;
 const inPage = (page, url, init = {}) =>
   page.evaluate(
     async ([u, i]) => {
@@ -57,16 +57,16 @@ const signUp = async (page, email, { confirm = true } = {}) => {
   await signUp(page, 'web-a@example.com');
   check(true, `after signing up the studio opens (${((Date.now() - t0) / 1000).toFixed(1)}s, a fresh studio started)`);
 
-  // 2) already signed in to Cutroom AI, with the welcome credits
+  // 2) already signed in to Taraash AI, with the welcome credits
   await page.getByTestId('credit-meter').waitFor({ timeout: 20000 });
-  check((await page.getByTestId('credit-meter').getAttribute('data-credits')) === '350', 'the studio is signed in to Cutroom AI with 350 credits');
+  check((await page.getByTestId('credit-meter').getAttribute('data-credits')) === '350', 'the studio is signed in to Taraash AI with 350 credits');
   const sys = await inPage(page, '/api/system');
-  check(sys.body.hosted === true && sys.body.dataDir === '' && sys.body.llm?.providerId === 'cutroom', 'it runs in website mode (no server paths shown), the Director on Cutroom AI');
+  check(sys.body.hosted === true && sys.body.dataDir === '' && sys.body.llm?.providerId === 'taraash', 'it runs in website mode (no server paths shown), the Director on Taraash AI');
   await shot('02-studio');
 
   // 3) AI through the website, billed in credits
-  const test = await inPage(page, '/api/settings/test-llm', json({ providerId: 'cutroom', model: 'auto-fast' }));
-  check(test.body.ok === true, `an AI request goes through Cutroom AI ("${test.body.reply}")`);
+  const test = await inPage(page, '/api/settings/test-llm', json({ providerId: 'taraash', model: 'auto-fast' }));
+  check(test.body.ok === true, `an AI request goes through Taraash AI ("${test.body.reply}")`);
   const cloud = await inPage(page, '/api/cloud');
   check(cloud.body.account?.credits.total < 350, `and costs credits (${cloud.body.account?.credits.total} left)`);
 
@@ -109,8 +109,8 @@ const signUp = async (page, email, { confirm = true } = {}) => {
     check(k4.status >= 400 && /desktop app/.test(JSON.stringify(k4.body)), '4K renders are left to the desktop app');
   });
 
-  // 4c) YouTube: one click with Cutroom's own Google sign-in, then an upload
-  await page.evaluate(() => window.cutroom.store.getState().openSettings('youtube'));
+  // 4c) YouTube: one click with Taraash's own Google sign-in, then an upload
+  await page.evaluate(() => window.taraash.store.getState().openSettings('youtube'));
   const connect = page.getByRole('button', { name: 'Connect your YouTube channel' });
   await connect.waitFor({ timeout: 10000 });
   check(!(await page.getByText('Client secret').isVisible()), 'YouTube needs no Google project of your own on the website');
@@ -118,7 +118,7 @@ const signUp = async (page, email, { confirm = true } = {}) => {
   await popup.getByText('YouTube connected').waitFor({ timeout: 20000 });
   await popup.close().catch(() => undefined);
   const google = fs.readFileSync(LLM_LOG, 'utf8').split('\n').filter((l) => l.startsWith('GOOGLE ')).map((l) => JSON.parse(l.slice(7))).at(-1);
-  check(google?.client_id === 'cutroom-web-client' && google.redirect_uri === `${HUB}/api/youtube/callback`, `Google sign-in uses Cutroom's client and comes back to the website (${google?.redirect_uri})`);
+  check(google?.client_id === 'taraash-web-client' && google.redirect_uri === `${HUB}/api/youtube/callback`, `Google sign-in uses Taraash's client and comes back to the website (${google?.redirect_uri})`);
   await page.getByText('Connected: Test Channel').waitFor({ timeout: 10000 });
   check(true, 'the channel shows as connected');
   await page.keyboard.press('Escape');
@@ -147,13 +147,13 @@ const signUp = async (page, email, { confirm = true } = {}) => {
   check(Object.keys(settings.body.saved.mcpServers).length === 0, 'MCP servers (which run programs) can’t be added');
   check((await inPage(page, '/mcp', json({}))).status !== 200, 'and the MCP endpoint is off');
   });
-  await page.evaluate(() => window.cutroom.store.getState().openSettings('cloud'));
+  await page.evaluate(() => window.taraash.store.getState().openSettings('cloud'));
   await page.getByTestId('storage').waitFor({ timeout: 10000 });
   check(/^Storage: [\d.]+ (MB|GB) of 30 MB$/.test(await page.getByTestId('storage').innerText()), `settings show the storage used (${await page.getByTestId('storage').innerText()})`);
   check(!(await page.getByRole('button', { name: 'MCP & integrations' }).isVisible()), 'and no MCP settings');
-  const director = page.locator('select').filter({ has: page.locator('option', { hasText: 'Cutroom Auto' }) }).first();
+  const director = page.locator('select').filter({ has: page.locator('option', { hasText: 'Taraash Auto' }) }).first();
   await director.waitFor({ timeout: 10000 });
-  check((await director.inputValue()) === 'auto', 'the Director runs on Cutroom Auto, shown in the model picker');
+  check((await director.inputValue()) === 'auto', 'the Director runs on Taraash Auto, shown in the model picker');
   await shot('03-settings');
   await page.keyboard.press('Escape');
 
@@ -198,10 +198,10 @@ const signUp = async (page, email, { confirm = true } = {}) => {
   await page.getByLabel('Email').fill('web-a@example.com');
   await page.getByRole('button', { name: 'Send the reset link' }).click();
   await page.getByText('Check your email').waitFor({ timeout: 10000 });
-  const mails = fs.readFileSync(process.env.CUTROOM_E2E_MAIL, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const mails = fs.readFileSync(process.env.TARAASH_E2E_MAIL, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
   const mail = mails.reverse().find((m) => m.to === 'web-a@example.com');
   const link = /(http\S+\/reset\?code=\S+)/.exec(mail?.text ?? '')?.[1];
-  check(mail?.subject === 'Reset your Cutroom password' && Boolean(link), 'a reset email with a link is sent');
+  check(mail?.subject === 'Reset your Taraash password' && Boolean(link), 'a reset email with a link is sent');
   await page.goto(link);
   await page.getByLabel('New password').fill('a brand new password');
   await page.getByLabel('The same again').fill('a brand new password');
@@ -209,8 +209,8 @@ const signUp = async (page, email, { confirm = true } = {}) => {
   await page.getByText('What are we').waitFor({ timeout: 60000 });
   const back = await inPage(page, '/api/projects');
   check(back.body.some((p) => p.id === pid), 'with the new password the studio opens again, projects and all');
-  const after = await inPage(page, '/api/settings/test-llm', json({ providerId: 'cutroom', model: 'auto-fast' }));
-  check(after.body.ok === true, "and Cutroom AI works with the studio's new sign-in");
+  const after = await inPage(page, '/api/settings/test-llm', json({ providerId: 'taraash', model: 'auto-fast' }));
+  check(after.body.ok === true, "and Taraash AI works with the studio's new sign-in");
   await page.goto(link);
   await page.getByLabel('New password').fill('yet another password');
   await page.getByLabel('The same again').fill('yet another password');

@@ -67,7 +67,7 @@ export const bakeClip = async (projectId: string, clipId: string, job: BakeJob, 
   const to = Math.min(asset.meta.duration!, clip.trimStart + clip.duration * clip.speed + 0.5);
   const scale = Math.min(1, 1920 / Math.max(asset.meta.width!, asset.meta.height!), 1080 / Math.min(asset.meta.width!, asset.meta.height!));
   const size = { w: even(asset.meta.width! * scale), h: even(asset.meta.height! * scale) };
-  const out = path.join(os.tmpdir(), `cutroom-bake-${uid('b')}${job.ext}`);
+  const out = path.join(os.tmpdir(), `taraash-bake-${uid('b')}${job.ext}`);
   try {
     const note = (await analysisQueue.add(projectId, job.label, (report) => job.run({ file, asset, clip, from, to, size, out, report, signal }))) || undefined;
     const made = await registerAsset(projectId, {

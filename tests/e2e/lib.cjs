@@ -3,16 +3,16 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
-const BASE = process.env.CUTROOM_E2E_BASE || 'http://127.0.0.1:3333';
+const BASE = process.env.TARAASH_E2E_BASE || 'http://127.0.0.1:3333';
 /** fixture media (see fixtures.mjs) */
-const FIX = process.env.CUTROOM_E2E_FIXTURES || path.join(__dirname, '.fixtures');
+const FIX = process.env.TARAASH_E2E_FIXTURES || path.join(__dirname, '.fixtures');
 /** the server's data folder (DIRECTOR_DATA_DIR) */
-const DATA = process.env.CUTROOM_E2E_DATA || '';
+const DATA = process.env.TARAASH_E2E_DATA || '';
 /** screenshots and logs of this suite */
-const OUT = process.env.CUTROOM_E2E_OUT || path.join(__dirname, '.out', 'adhoc');
+const OUT = process.env.TARAASH_E2E_OUT || path.join(__dirname, '.out', 'adhoc');
 /** the scripted OpenAI-compatible model (fake-llm.cjs) */
-const LLM = process.env.CUTROOM_E2E_LLM || 'http://127.0.0.1:4590/v1';
-const LLM_LOG = process.env.CUTROOM_E2E_LLM_LOG || path.join(__dirname, '.out', 'fake-llm.log');
+const LLM = process.env.TARAASH_E2E_LLM || 'http://127.0.0.1:4590/v1';
+const LLM_LOG = process.env.TARAASH_E2E_LLM_LOG || path.join(__dirname, '.out', 'fake-llm.log');
 const ROOT = path.resolve(__dirname, '..', '..');
 
 const api = async (p, init = {}) => {
@@ -87,7 +87,7 @@ const launch = async (name) => {
   fs.mkdirSync(outDir, { recursive: true });
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch({
-    ...(process.env.CUTROOM_E2E_CHROME ? { executablePath: process.env.CUTROOM_E2E_CHROME } : {}),
+    ...(process.env.TARAASH_E2E_CHROME ? { executablePath: process.env.TARAASH_E2E_CHROME } : {}),
     args: ['--autoplay-policy=no-user-gesture-required', '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   });
   const context = await browser.newContext({ viewport: { width: 1600, height: 900 }, permissions: ['microphone', 'camera'] });
@@ -155,7 +155,7 @@ const facesIn = (files, size) => {
 /** The latest email confirmation code sent to an address (from the test Cloud's mail log). */
 const mailCode = (to) => {
   const fs = require('fs');
-  const file = process.env.CUTROOM_E2E_MAIL;
+  const file = process.env.TARAASH_E2E_MAIL;
   if (!file || !fs.existsSync(file)) return null;
   const mail = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).reverse().find((m) => m.to === to && /\d{6}/.test(m.subject));
   return mail ? /(\d{6})/.exec(mail.subject)[1] : null;

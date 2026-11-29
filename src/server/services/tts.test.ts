@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
-process.env.DIRECTOR_DATA_DIR ??= path.join(os.tmpdir(), `cutroom-tts-test-${process.pid}`);
+process.env.DIRECTOR_DATA_DIR ??= path.join(os.tmpdir(), `taraash-tts-test-${process.pid}`);
 
 // a Kokoro that behaves like kokoro-js: its stream ends only when the text stream is closed
 vi.mock('kokoro-js', async () => {

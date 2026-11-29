@@ -34,7 +34,7 @@ class McpManager {
 
   sync(): Promise<void> {
     const run = async () => {
-      // on the Cutroom website, MCP servers (which start programs) are off
+      // on the Taraash website, MCP servers (which start programs) are off
       const servers = HOSTED ? {} : getSettings().mcpServers;
       for (const [name, conn] of this.conns) {
         const cfg = servers[name];

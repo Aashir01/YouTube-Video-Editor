@@ -21,14 +21,14 @@ describe('free Gemini key', () => {
     await expect(checkGeminiKey('AIzaSyExampleExampleExample123', { list, test: async () => ({ ok: false, error: '429 RESOURCE_EXHAUSTED', latencyMs: 1 }) })).rejects.toThrow(/no free requests left/);
   });
 
-  it('runs the Director on the key, and goes back to Cutroom AI without it', () => {
-    const s = SettingsSchema.parse({ cloud: { token: 'crk_x' }, llm: { main: { providerId: 'cutroom', model: 'auto' } } });
+  it('runs the Director on the key, and goes back to Taraash AI without it', () => {
+    const s = SettingsSchema.parse({ cloud: { token: 'crk_x' }, llm: { main: { providerId: 'taraash', model: 'auto' } } });
     const on = withGemini(s, { provider: { id: FREE_GEMINI_ID, type: 'gemini', name: 'G', apiKey: 'k', models: ['a', 'b'] }, main: 'a', fast: 'b' });
     expect(on.llm.main).toEqual({ providerId: FREE_GEMINI_ID, model: 'a' });
     expect(withGemini(on, { provider: { id: FREE_GEMINI_ID, type: 'gemini', name: 'G', apiKey: 'k2', models: ['a'] }, main: 'a', fast: 'a' }).llm.providers.filter((p) => p.id === FREE_GEMINI_ID)).toHaveLength(1);
-    const off = withoutGemini(on, 'cutroom');
+    const off = withoutGemini(on, 'taraash');
     expect(off.llm.providers.some((p) => p.id === FREE_GEMINI_ID)).toBe(false);
-    expect(off.llm.main).toEqual({ providerId: 'cutroom', model: 'auto' });
-    expect(off.llm.fast).toEqual({ providerId: 'cutroom', model: 'auto-fast' });
+    expect(off.llm.main).toEqual({ providerId: 'taraash', model: 'auto' });
+    expect(off.llm.fast).toEqual({ providerId: 'taraash', model: 'auto-fast' });
   });
 });

@@ -1,6 +1,6 @@
 /**
- * The Cutroom website (npm run hub): sign-in, and one private studio per person.
- * Needs Node 22.5+ and a running Cutroom Cloud (CLOUD_URL). Settings: see config.ts.
+ * The Taraash website (npm run hub): sign-in, and one private studio per person.
+ * Needs Node 22.5+ and a running Taraash Cloud (CLOUD_URL). Settings: see config.ts.
  */
 import path from 'node:path';
 import { loadHubConfig } from './config';
@@ -13,7 +13,7 @@ const { server, studios } = createHub({ cfg, sessions });
 studios.startReaper();
 
 server.listen(cfg.port, cfg.host, () => {
-  console.log(`Cutroom website on http://${cfg.host}:${cfg.port} (Cloud ${cfg.cloudUrl}, data ${cfg.data}, up to ${cfg.maxApps} studios)`);
+  console.log(`Taraash website on http://${cfg.host}:${cfg.port} (Cloud ${cfg.cloudUrl}, data ${cfg.data}, up to ${cfg.maxApps} studios)`);
 });
 
 const stop = async () => {

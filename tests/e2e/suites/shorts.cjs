@@ -50,9 +50,9 @@ const waitFor = async (fn, ms = 120000) => {
   const { page, shot, finish } = await launch('shorts');
   await page.goto(`${BASE}/?project=${pid}`, { waitUntil: 'load' });
   await page.locator('[data-clip-id="vid"]').waitFor({ timeout: 20000 });
-  await page.evaluate(() => window.cutroom.seek(4));
+  await page.evaluate(() => window.taraash.seek(4));
   await page.keyboard.press('i');
-  await page.evaluate(() => window.cutroom.seek(10));
+  await page.evaluate(() => window.taraash.seek(10));
   await page.keyboard.press('o');
   await page.getByRole('button', { name: 'Make a Short' }).click();
   await page.locator('[data-sonner-toast]').getByRole('button', { name: 'Open', exact: true }).waitFor({ timeout: 30000 });
@@ -62,13 +62,13 @@ const waitFor = async (fn, ms = 120000) => {
   await page.locator('[data-clip-box]').first().waitFor({ timeout: 20000 });
   await page.waitForTimeout(1200);
   await shot('02-short-opened');
-  const opened = await page.evaluate(() => window.cutroom.state().project);
+  const opened = await page.evaluate(() => window.taraash.state().project);
   check(opened.canvas.height === 1920 && Math.abs(opened.tracks.find((t) => t.name === 'Main').clips[0].duration - 6) < 0.05, 'UI-made Short opened in the editor (6s, vertical)');
 
   // --- exports on the source: audio-only and a range
   await page.goto(`${BASE}/?project=${pid}`, { waitUntil: 'load' });
   await page.locator('[data-clip-id="vid"]').waitFor({ timeout: 20000 });
-  await page.evaluate(() => window.cutroom.store.setState({ range: [5, 8] }));
+  await page.evaluate(() => window.taraash.store.setState({ range: [5, 8] }));
   await page.getByRole('button', { name: /^Export$/ }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: /Audio · MP3/ }).click();

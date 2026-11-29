@@ -1,5 +1,5 @@
 /**
- * Website studios: the person's Cutroom AI sign-in and the website's defaults, applied to the
+ * Website studios: the person's Taraash AI sign-in and the website's defaults, applied to the
  * studio's settings when it starts (the studio does this itself, from what the hub hands it, so
  * the hub never needs to touch the person's files).
  */
@@ -18,9 +18,9 @@ export const applyHostedAccount = (raw: Record<string, any>, a: HostedAccount): 
   const fresh = !s.cloud?.email;
   s.cloud = { ...(s.cloud ?? {}), url: '', token: a.token, email: a.email, plan: a.plan };
   s.llm ??= {};
-  // Cutroom AI runs the Director unless the person chose another model
-  if (!s.llm.main) s.llm.main = { providerId: 'cutroom', model: 'auto' };
-  if (!s.llm.fast) s.llm.fast = { providerId: 'cutroom', model: 'auto-fast' };
+  // Taraash AI runs the Director unless the person chose another model
+  if (!s.llm.main) s.llm.main = { providerId: 'taraash', model: 'auto' };
+  if (!s.llm.fast) s.llm.fast = { providerId: 'taraash', model: 'auto-fast' };
   if (fresh && a.renderConcurrency) s.render = { ...(s.render ?? {}), concurrency: a.renderConcurrency };
   if (a.youtubeApiKey) s.keys = { ...(s.keys ?? {}), youtube: s.keys?.youtube || a.youtubeApiKey };
   s.mcpServers = {};

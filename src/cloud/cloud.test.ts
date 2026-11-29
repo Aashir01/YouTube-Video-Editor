@@ -218,7 +218,7 @@ describe('gateway', () => {
     const res = await call('/v1/chat/completions', { model: 'auto-fast', messages: [{ role: 'user', content: 'Hello' }] }, token);
     expect(res.status).toBe(200);
     // (1000 * 0.1 + 200 * 0.4) / 1e6 = 0.00018 USD -> 0.207 credits -> 1
-    expect(res.headers.get('x-cutroom-credits')).toBe('349');
+    expect(res.headers.get('x-taraash-credits')).toBe('349');
   });
 
   it("hides the upstream's own advice when its account is out of credit, and alerts the operator once", async () => {
@@ -231,11 +231,11 @@ describe('gateway', () => {
     const r = await ask();
     expect(r.status).toBe(503);
     const msg = ((await r.json()) as { error: { message: string } }).error.message;
-    expect(msg).toMatch(/Cutroom AI is temporarily unavailable/);
+    expect(msg).toMatch(/Taraash AI is temporarily unavailable/);
     expect(msg).not.toMatch(/openrouter|upgrade/i);
     await ask();
     await new Promise((res) => setTimeout(res, 10));
-    expect(mails.map((m) => m.subject)).toEqual(['Cutroom Cloud: upstream-402']);
+    expect(mails.map((m) => m.subject)).toEqual(['Taraash Cloud: upstream-402']);
     expect(ledger.account(ledger.idByEmail('u@example.com')).credits.total).toBe(350);
   });
 
@@ -251,7 +251,7 @@ describe('gateway', () => {
     ledger.grant(account.id, -350);
     const broke = await call('/v1/chat/completions', { model: 'auto', ...msg }, token);
     expect(broke.status).toBe(402);
-    expect(((await broke.json()) as { error: { message: string } }).error.message).toMatch(/out of Cutroom AI credits/);
+    expect(((await broke.json()) as { error: { message: string } }).error.message).toMatch(/out of Taraash AI credits/);
     // a credit pack brings it back and unlocks Pro models
     ledger.purchase(account.id, 'pack_5');
     expect((await call('/v1/chat/completions', { model: 'anthropic/claude-sonnet-4.5', ...msg }, token)).status).toBe(200);

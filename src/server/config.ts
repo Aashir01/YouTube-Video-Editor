@@ -1,17 +1,18 @@
+import '../shared/legacy-env';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { applyHostedAccount, type HostedAccount } from '../shared/hosted-seed';
 
 export const APP_ROOT = path.resolve(import.meta.dirname, '..', '..');
-const HOSTED_MODE = /^(1|true|yes)$/i.test(process.env.CUTROOM_HOSTED ?? '');
+const HOSTED_MODE = /^(1|true|yes)$/i.test(process.env.TARAASH_HOSTED ?? '');
 // website studios: what this studio creates is private to it (and its group, for the shared cache)
 if (HOSTED_MODE) process.umask(0o007);
 export const DATA_DIR = path.resolve(process.env.DIRECTOR_DATA_DIR ?? path.join(APP_ROOT, 'data'));
 export const PROJECTS_DIR = path.join(DATA_DIR, 'projects');
 export const CACHE_DIR = path.join(DATA_DIR, 'cache');
 /** Caches every user's app can share on a web server (render bundle, AI models); the user's own cache otherwise. */
-export const SHARED_CACHE_DIR = path.resolve(process.env.CUTROOM_SHARED_CACHE || CACHE_DIR);
+export const SHARED_CACHE_DIR = path.resolve(process.env.TARAASH_SHARED_CACHE || CACHE_DIR);
 export const LIBRARY_DIR = path.join(DATA_DIR, 'library');
 export const USER_SKILLS_DIR = path.join(DATA_DIR, 'skills');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
@@ -24,7 +25,7 @@ if (HOSTED_MODE && process.env.TMPDIR) fs.mkdirSync(process.env.TMPDIR, { recurs
 // there would become every user's, unmetered.
 try {
   const envFile = path.join(APP_ROOT, '.env');
-  if (fs.existsSync(envFile) && !/^(1|true|yes)$/i.test(process.env.CUTROOM_HOSTED ?? '')) process.loadEnvFile(envFile);
+  if (fs.existsSync(envFile) && !/^(1|true|yes)$/i.test(process.env.TARAASH_HOSTED ?? '')) process.loadEnvFile(envFile);
 } catch {
   /* ignore malformed .env */
 }
@@ -125,14 +126,14 @@ const YouTubeSettingsSchema = z.object({
 });
 
 /**
- * Where Cutroom Cloud runs (accounts, credits and the AI gateway). Self-hosters point the app at
- * their own with Settings → Cutroom AI → Advanced, or CUTROOM_CLOUD_URL.
+ * Where Taraash Cloud runs (accounts, credits and the AI gateway). Self-hosters point the app at
+ * their own with Settings → Taraash AI → Advanced, or TARAASH_CLOUD_URL.
  */
 export const DEFAULT_CLOUD_URL = 'https://cloud.cutroom.aashirnoman.dev';
-export const CLOUD_PROVIDER_ID = 'cutroom';
+export const CLOUD_PROVIDER_ID = 'taraash';
 
 const CloudSettingsSchema = z.object({
-  /** empty: CUTROOM_CLOUD_URL or the default */
+  /** empty: TARAASH_CLOUD_URL or the default */
   url: z.string().default(''),
   token: z.string().default(''),
   email: z.string().default(''),
@@ -142,10 +143,10 @@ const CloudSettingsSchema = z.object({
   models: z.array(z.object({ id: z.string(), name: z.string(), tier: z.string().default('standard'), vision: z.boolean().default(false), note: z.string().default('') })).default([]),
 });
 
-/** Renders and uploads made on the free Cutroom AI plan carry a small "Made with Cutroom" (Creator removes it). */
-export const madeWithCutroom = (s: Settings = getSettings()) => Boolean(s.cloud.token && s.cloud.plan === 'free');
+/** Renders and uploads made on the free Taraash AI plan carry a small "Made with Taraash" (Creator removes it). */
+export const madeWithTaraash = (s: Settings = getSettings()) => Boolean(s.cloud.token && s.cloud.plan === 'free');
 
-export const cloudUrl = (s: Settings) => (s.cloud.url || process.env.CUTROOM_CLOUD_URL || DEFAULT_CLOUD_URL).replace(/\/+$/, '');
+export const cloudUrl = (s: Settings) => (s.cloud.url || process.env.TARAASH_CLOUD_URL || DEFAULT_CLOUD_URL).replace(/\/+$/, '');
 
 export const SettingsSchema = z.object({
   llm: LlmSettingsSchema.default(() => LlmSettingsSchema.parse({})),
@@ -160,8 +161,15 @@ export const SettingsSchema = z.object({
 });
 export type Settings = z.infer<typeof SettingsSchema>;
 
+/** Settings saved before the rename to Taraash pointed the Director at the "cutroom" provider. */
+const renamed = (raw: unknown) => {
+  const llm = (raw as { llm?: Record<string, { providerId?: string } | undefined> } | null)?.llm;
+  for (const k of ['main', 'fast']) if (llm?.[k]?.providerId === 'cutroom') llm[k]!.providerId = CLOUD_PROVIDER_ID;
+  return raw;
+};
+
 const parseSettings = (raw: unknown): Settings => {
-  const r = SettingsSchema.safeParse(raw ?? {});
+  const r = SettingsSchema.safeParse(renamed(raw) ?? {});
   if (r.success) return r.data;
   console.warn('[settings] invalid settings.json, using defaults:', r.error.issues.map((i) => i.path.join('.')).join(', '));
   return SettingsSchema.parse({});
@@ -175,9 +183,9 @@ let current: Settings = (() => {
     /* first start */
   }
   // a website studio: the hub hands over the person's sign-in when it starts the studio
-  const handed = process.env.CUTROOM_HOSTED_ACCOUNT;
+  const handed = process.env.TARAASH_HOSTED_ACCOUNT;
   if (HOSTED_MODE && handed) {
-    delete process.env.CUTROOM_HOSTED_ACCOUNT;
+    delete process.env.TARAASH_HOSTED_ACCOUNT;
     const seeded = parseSettings(applyHostedAccount(raw, JSON.parse(handed) as HostedAccount));
     fs.writeFileSync(SETTINGS_FILE, JSON.stringify(seeded, null, 2), { mode: 0o600 });
     return seeded;
@@ -225,13 +233,13 @@ export const getSettings = (): Settings => {
     if (!s.llm.main) s.llm.main = { providerId: p.id, model: env('DIRECTOR_MODEL') ?? p.model };
     if (!s.llm.fast) s.llm.fast = { providerId: p.id, model: env('DIRECTOR_FAST_MODEL') ?? p.fast };
   }
-  // signed in to Cutroom AI: its gateway is one more OpenAI-compatible provider
+  // signed in to Taraash AI: its gateway is one more OpenAI-compatible provider
   if (s.cloud.token && !s.llm.providers.some((p) => p.id === CLOUD_PROVIDER_ID)) {
     const models = s.cloud.models.length ? s.cloud.models : [{ id: 'auto', vision: true }, { id: 'auto-fast', vision: true }];
     s.llm.providers.unshift({
       id: CLOUD_PROVIDER_ID,
       type: 'openai-compatible',
-      name: 'Cutroom AI',
+      name: 'Taraash AI',
       baseUrl: `${cloudUrl(s)}/v1`,
       apiKey: s.cloud.token,
       models: models.map((m) => m.id),
@@ -303,7 +311,7 @@ export const mergeSettingsUpdate = (prev: Settings, update: Partial<Settings>): 
     if (isMasked(update.youtube.clientSecret)) next.youtube.clientSecret = prev.youtube.clientSecret;
     if (isMasked(update.youtube.refreshToken)) next.youtube.refreshToken = prev.youtube.refreshToken;
   }
-  // the Cutroom AI sign-in changes only through /api/cloud
+  // the Taraash AI sign-in changes only through /api/cloud
   next.cloud = prev.cloud;
   if (update.cloud?.url !== undefined && update.cloud.url !== prev.cloud.url) next.cloud = { ...prev.cloud, url: update.cloud.url.trim() };
   if (update.mcpServers) {

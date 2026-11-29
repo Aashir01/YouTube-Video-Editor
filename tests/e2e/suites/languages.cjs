@@ -78,7 +78,7 @@ const numbered = (prompt) => (prompt.match(/^\d+\. /gm) ?? []).length;
   await page.waitForTimeout(500);
   check((await getProject(pid)).tracks.flatMap((x) => x.clips).find((c) => c.id === 'cap')?.language === 'es', 'the captions clip shows Spanish');
   await page.keyboard.press('Escape');
-  await page.evaluate(() => window.cutroom.seek(1));
+  await page.evaluate(() => window.taraash.seek(1));
   await page.waitForTimeout(800);
   const shown = await page.locator('[data-clip-kind="captions"]').first().textContent();
   check(/\[es\]/.test(shown ?? ''), `the preview captions are the translation ("${(shown ?? '').trim()}")`);

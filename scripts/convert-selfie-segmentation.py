@@ -194,7 +194,7 @@ def main(src: str, dst: str) -> None:
         [helper.make_tensor_value_info('mask', TensorProto.FLOAT, [1, 1, oh, ow])],
         initializer=list(inits.values()),
     )
-    m = helper.make_model(graph, opset_imports=[helper.make_opsetid('', 17)], producer_name='cutroom-convert-selfie-segmentation')
+    m = helper.make_model(graph, opset_imports=[helper.make_opsetid('', 17)], producer_name='taraash-convert-selfie-segmentation')
     m.ir_version = 8
     onnx.checker.check_model(m)
     # weights are stored as float16 in the source; keep the file small the same way (cast at load)

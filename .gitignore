@@ -8,6 +8,6 @@ data/
 .DS_Store
 coverage/
 .vite/
-.cutroom-runtime/
+.taraash-runtime/
 tests/e2e/.fixtures/
 tests/e2e/.out/

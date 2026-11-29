@@ -1,6 +1,6 @@
 /**
  * Website sessions: the browser holds a random id in an HttpOnly cookie; the server keeps which
- * account it belongs to and that account's Cutroom Cloud token (which never reaches the browser).
+ * account it belongs to and that account's Taraash Cloud token (which never reaches the browser).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';

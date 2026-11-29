@@ -1,5 +1,5 @@
-/** Where people can get Cutroom (used in the "Made with Cutroom" badge text and invite messages). */
+/** Where people can get Taraash (used in the "Made with Taraash" badge text and invite messages). */
 export const PRODUCT = {
-  name: 'Cutroom',
+  name: 'Taraash',
   site: 'https://github.com/Aashir01/YouTube-Video-Editor',
 } as const;

@@ -1,6 +1,6 @@
 /**
  * "Use your own free Gemini key": Google gives anyone a free Gemini API key in AI Studio, so the
- * Director can run without Cutroom credits and without costing the operator anything. Connecting a
+ * Director can run without Taraash credits and without costing the operator anything. Connecting a
  * key checks it, picks the best free chat models it can use and makes them the Director's.
  */
 import { listModels, testModel } from '../ai/llm';
@@ -52,7 +52,7 @@ export const checkGeminiKey = async (rawKey: string, deps: GeminiDeps = {}): Pro
     type: 'gemini',
     name: 'Google Gemini (your free key)',
     // tests point this at a stand-in for Google
-    ...(process.env.CUTROOM_GEMINI_API_BASE ? { baseUrl: process.env.CUTROOM_GEMINI_API_BASE } : {}),
+    ...(process.env.TARAASH_GEMINI_API_BASE ? { baseUrl: process.env.TARAASH_GEMINI_API_BASE } : {}),
     apiKey: key,
     models: [],
   };
@@ -80,7 +80,7 @@ export const withGemini = (s: Settings, r: { provider: ProviderConfig; main: str
   },
 });
 
-/** Settings without the key; models that used it go back to the Cutroom AI sign-in (if any). */
+/** Settings without the key; models that used it go back to the Taraash AI sign-in (if any). */
 export const withoutGemini = (s: Settings, cloudId: string): Settings => {
   const back = (ref: Settings['llm']['main'], model: string) => (ref?.providerId === FREE_GEMINI_ID ? (s.cloud.token ? { providerId: cloudId, model } : undefined) : ref);
   return { ...s, llm: { ...s.llm, providers: s.llm.providers.filter((p) => p.id !== FREE_GEMINI_ID), main: back(s.llm.main, 'auto'), fast: back(s.llm.fast, 'auto-fast') } };

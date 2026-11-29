@@ -1,13 +1,14 @@
 /**
- * Hosted mode (CUTROOM_HOSTED=1): this app serves one person of the Cutroom website, started by
+ * Hosted mode (TARAASH_HOSTED=1): this app serves one person of the Taraash website, started by
  * the web hub (src/hub) with its own data folder. What a local install may do but a shared server
  * must not:
  * - no MCP: no external MCP servers (they start programs) and no /mcp endpoint
  * - server-side fetches of user-given URLs may not reach private networks (the hub, other users'
  *   apps, the cloud provider's metadata service)
- * - a storage quota (CUTROOM_STORAGE_LIMIT_MB) and an upload size limit
+ * - a storage quota (TARAASH_STORAGE_LIMIT_MB) and an upload size limit
  * - renders are capped in size and parallel work (the CPU is shared)
  */
+import '../shared/legacy-env';
 import dns from 'node:dns/promises';
 import fsp from 'node:fs/promises';
 import net from 'node:net';
@@ -16,17 +17,17 @@ import { DATA_DIR } from './config';
 
 const flag = (v: string | undefined) => /^(1|true|yes)$/i.test(v ?? '');
 
-export const HOSTED = flag(process.env.CUTROOM_HOSTED);
-export const STORAGE_LIMIT_MB = Number(process.env.CUTROOM_STORAGE_LIMIT_MB) || 0;
-export const RENDER_CONCURRENCY_LIMIT = Number(process.env.CUTROOM_RENDER_CONCURRENCY) || 2;
+export const HOSTED = flag(process.env.TARAASH_HOSTED);
+export const STORAGE_LIMIT_MB = Number(process.env.TARAASH_STORAGE_LIMIT_MB) || 0;
+export const RENDER_CONCURRENCY_LIMIT = Number(process.env.TARAASH_RENDER_CONCURRENCY) || 2;
 /**
  * The secret the hub sends with every request it passes to this studio. Without it, nothing else
  * on the server (another studio, a page rendering in a browser) can talk to this studio. The
  * studio's own render browser gets media with it as a `k` query parameter.
  */
-export const STUDIO_SECRET = process.env.CUTROOM_STUDIO_SECRET || '';
-delete process.env.CUTROOM_STUDIO_SECRET;
-export const STUDIO_HEADER = 'x-cutroom-studio';
+export const STUDIO_SECRET = process.env.TARAASH_STUDIO_SECRET || '';
+delete process.env.TARAASH_STUDIO_SECRET;
+export const STUDIO_HEADER = 'x-taraash-studio';
 
 /** where "Sign out" goes on the website */
 export const LOGOUT_URL = '/logout';
@@ -57,12 +58,12 @@ export const assertPublicUrl = async (raw: string, lookup: (host: string) => Pro
   } catch {
     throw new Error(`Not a valid web address: ${raw}`);
   }
-  if (!HOSTED && !flag(process.env.CUTROOM_FORCE_URL_GUARD)) return url;
+  if (!HOSTED && !flag(process.env.TARAASH_FORCE_URL_GUARD)) return url;
   if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('Only http and https addresses can be fetched');
   const host = url.hostname.replace(/^\[|\]$/g, '');
   const addresses = net.isIP(host) ? [{ address: host }] : await lookup(host).catch(() => []);
   if (!addresses.length) throw new Error(`Could not find ${host}`);
-  if (addresses.some((a) => isPrivateAddress(a.address))) throw new Error(`${host} is on a private network and can't be fetched from the Cutroom website`);
+  if (addresses.some((a) => isPrivateAddress(a.address))) throw new Error(`${host} is on a private network and can't be fetched from the Taraash website`);
   return url;
 };
 
@@ -112,6 +113,6 @@ export const assertStorage = async (incoming = 0) => {
   const used = await storageUsed(true);
   if (used + incoming > STORAGE_LIMIT_MB * 1e6) {
     const size = (mb: number) => (mb < 1000 ? `${Math.round(mb)} MB` : `${(mb / 1000).toFixed(1)} GB`);
-    throw new Error(`Your Cutroom storage is full (${size(used / 1e6)} of ${size(STORAGE_LIMIT_MB)}). Delete old projects or renders, or upgrade for more space.`);
+    throw new Error(`Your Taraash storage is full (${size(used / 1e6)} of ${size(STORAGE_LIMIT_MB)}). Delete old projects or renders, or upgrade for more space.`);
   }
 };

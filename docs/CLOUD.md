@@ -1,14 +1,14 @@
-# Cutroom Cloud: accounts, credits and the AI gateway
+# Taraash Cloud: accounts, credits and the AI gateway
 
-Cutroom Cloud lets people use the Director without an API key. They create an account in **Settings → Cutroom AI**, get free credits, and pay only for the AI they use. The app treats Cloud as one more OpenAI-compatible provider. Cloud forwards each request to OpenRouter with **your** key and charges the account what that request really cost.
+Taraash Cloud lets people use the Director without an API key. They create an account in **Settings → Taraash AI**, get free credits, and pay only for the AI they use. The app treats Cloud as one more OpenAI-compatible provider. Cloud forwards each request to OpenRouter with **your** key and charges the account what that request really cost.
 
 ```
-Cutroom app ── Bearer crk_… ──▶ Cutroom Cloud ── your OpenRouter key ──▶ OpenRouter ──▶ DeepSeek, Qwen, Gemini, Claude…
-  (Settings → Cutroom AI)        accounts, credit ledger,                 reports each request's cost
+Taraash app ── Bearer crk_… ──▶ Taraash Cloud ── your OpenRouter key ──▶ OpenRouter ──▶ DeepSeek, Qwen, Gemini, Claude…
+  (Settings → Taraash AI)        accounts, credit ledger,                 reports each request's cost
                                  model catalog, admin
 ```
 
-Cloud is a separate server in `src/cloud/`. It runs on Node 22.5+ (built-in SQLite), with one database file and no other services. Everything else in Cutroom stays local and free: editing, rendering, local transcription and voices.
+Cloud is a separate server in `src/cloud/`. It runs on Node 22.5+ (built-in SQLite), with one database file and no other services. Everything else in Taraash stays local and free: editing, rendering, local transcription and voices.
 
 ## Run it
 
@@ -17,7 +17,7 @@ cp .env.cloud.example .env.cloud     # set OPENROUTER_API_KEY and ADMIN_TOKEN
 npm run cloud                        # http://localhost:8787
 ```
 
-The app uses Cutroom's own Cloud, `https://cloud.cutroom.aashirnoman.dev`, by default (`DEFAULT_CLOUD_URL` in `src/server/config.ts`). To use your own, set it under **Settings → Cutroom AI → Advanced** (clear the field to go back) or set `CUTROOM_CLOUD_URL`. To work on Cloud locally, run `CUTROOM_CLOUD_URL=http://localhost:8787 npm start`.
+The app uses Taraash's own Cloud, `https://cloud.cutroom.aashirnoman.dev`, by default (`DEFAULT_CLOUD_URL` in `src/server/config.ts`). To use your own, set it under **Settings → Taraash AI → Advanced** (clear the field to go back) or set `TARAASH_CLOUD_URL`. To work on Cloud locally, run `TARAASH_CLOUD_URL=http://localhost:8787 npm start`.
 
 ### Deploy
 
@@ -43,7 +43,7 @@ A small VPS is plenty to start with: Cloud only relays requests and writes small
 
 1. Install Node 22.5 or newer and copy the repository (or the Docker image, which includes `src/cloud`).
 2. Put `.env.cloud` next to it with `CLOUD_DB=/var/lib/cutroom/cloud.db` and `TRUST_PROXY=1`.
-3. Run `npm run cloud` under systemd (or `docker run … cutroom npm run cloud`), behind Caddy or nginx for HTTPS:
+3. Run `npm run cloud` under systemd (or `docker run … taraash npm run cloud`), behind Caddy or nginx for HTTPS:
 
    ```
    cloud.example.com {
@@ -59,7 +59,7 @@ A small VPS is plenty to start with: Cloud only relays requests and writes small
 
 | | Price | Credits | Models |
 |---|---|---|---|
-| **Free** | $0 | 300 once at signup, plus 50 each month | standard |
+| **Free** | $0 | 100 once the email is confirmed, plus 50 each month | standard |
 | **Creator** | $3/month ($9 a quarter, $29 a year) | 2,000 each month, no rollover | standard + Pro |
 | **Credit packs** | $5 / $10 / $20 | 4,000 / 8,500 / 18,000, never expire | unlock Pro |
 
@@ -73,18 +73,34 @@ A small VPS is plenty to start with: Cloud only relays requests and writes small
 
 **Before a request:** Cloud checks that the account can afford the prompt plus a normal-length reply. It also allows at most 4 requests running at once per account.
 
-**When credits run out:** the Director stops with "You're out of Cutroom AI credits…", and the top-bar meter turns red.
+**When credits run out:** the Director stops with "You're out of Taraash AI credits…", and the top-bar meter turns red. The message offers the free way to keep going: the person's own Gemini key (below).
 
 All of these numbers are settings in `.env.cloud`.
 
+### Keeping free AI affordable
+
+Free accounts are paid for by you, so three things keep that cost small and bounded.
+
+1. **A daily budget for the whole free plan** (`FREE_DAILY_BUDGET_USD`, default `1`). It is what free accounts may cost upstream in one UTC day, all of them together; `0` turns free AI off, `unlimited` removes the cap.
+   - When it's used up, free accounts get "Today's free AI is used up…", with when it comes back and how to keep going for free. Their credits stay.
+   - **Paying accounts never wait:** anyone on Creator, or with bought credits, isn't counted and isn't stopped.
+   - So $1 a day is at most about $30 a month, however many people sign up. `GET /v1/admin/stats` shows today's spend (`freeToday`).
+2. **Credits only for confirmed emails** (`VERIFY_EMAIL`, default `auto`: on as soon as email can be sent). A new account gets a 6-digit code by email, and the free credits arrive when it's entered, in the app (Settings → Taraash AI) or on the website, or with the link in the email. Each code allows 5 tries and lasts a day, and at most 5 codes are sent an hour. Accounts from before keep their credits.
+3. **A smaller gift:** `SIGNUP_CREDITS` defaults to 100 (about $0.09 of AI).
+
+**Free forever, at no cost to you: the person's own Gemini key.** Google gives anyone a free Gemini API key in [Google AI Studio](https://aistudio.google.com/apikey). Settings → Taraash AI walks people through it in three steps (open AI Studio, create a key, paste it).
+- **What happens:** the app checks the key with a real request, then runs the Director on the newest stable Gemini Flash and small jobs on Flash-Lite. None of it goes through Cloud, so it costs neither them nor you.
+- **Switching back:** one click returns to Taraash AI credits.
+- **Google's limits:** the free tier has limits per minute and per day, and Google may use free-tier requests to improve its products. The card says so.
+
 ### Invites and the badge (the growth loop)
 
-- **Invites:** every account has an invite code, shown in Settings → Cutroom AI with **Copy invite** and **WhatsApp** buttons.
+- **Invites:** every account has an invite code, shown in Settings → Taraash AI with **Copy invite** and **WhatsApp** buttons.
   - **The friend** gets 100 extra credits for joining with it.
-  - **The inviter** gets 300 credits once the friend has really used Cutroom AI (100 credits of requests), so made-up accounts earn nothing. This reward is capped at 10 a month.
+  - **The inviter** gets 300 credits once the friend has really used Taraash AI (100 credits of requests), so made-up accounts earn nothing. This reward is capped at 10 a month.
   - **On the friend's first purchase,** the inviter gets 1,000 more.
   - **Where it goes:** rewards land in the gift bucket. The amounts are set by the `REFERRAL_*` variables.
-- **The badge:** renders made while signed in on the **Free** plan end with a small "Made with Cutroom" badge for the last 3.5 seconds. YouTube uploads from the app add a line to the description: "Edited with Cutroom" and a link.
+- **The badge:** renders made while signed in on the **Free** plan end with a small "Made with Taraash" badge for the last 3.5 seconds. YouTube uploads from the app add a line to the description: "Edited with Taraash" and a link.
   - **Creator** removes both; the Export dialog says so.
   - **Not signed in:** people using their own keys, or no AI at all, never get the badge.
   - **Link:** the address is `PRODUCT.site` in `src/shared/product.ts`.
@@ -93,11 +109,11 @@ All of these numbers are settings in `.env.cloud`.
 
 The target is about 10 videos, 10 Shorts and 3 long videos a month on Creator (2,000 credits).
 
-**How Cutroom Auto routes requests:**
+**How Taraash Auto routes requests:**
 
 - Text steps go to DeepSeek V3.2. It is $0.28 in / $0.42 out per million tokens, and repeated prompts hit its cache at about a tenth of that price.
 - Only steps with frames go to Gemini 2.5 Flash.
-- Small jobs (titles, translations, Find Shorts) use Cutroom Fast (Gemini Flash-Lite).
+- Small jobs (titles, translations, Find Shorts) use Taraash Fast (Gemini Flash-Lite).
 
 **Estimates:**
 
@@ -125,7 +141,7 @@ Monthly billing at $3 loses about $0.65 to the fixed fee, so offer quarterly or 
 The catalog is in `src/cloud/catalog.ts`. To replace it without code, point `CLOUD_MODELS` at a JSON file with entries like this:
 
 ```json
-[{ "id": "auto", "name": "Cutroom Auto", "route": ["deepseek/deepseek-v3.2"], "visionRoute": ["google/gemini-2.5-flash"], "tier": "standard", "vision": true, "note": "…", "price": { "input": 0.3, "output": 2.5 } }]
+[{ "id": "auto", "name": "Taraash Auto", "route": ["deepseek/deepseek-v3.2"], "visionRoute": ["google/gemini-2.5-flash"], "tier": "standard", "vision": true, "note": "…", "price": { "input": 0.3, "output": 2.5 } }]
 ```
 
 **How the fields work:**
@@ -170,7 +186,7 @@ There is no registered business yet, so payments start manual:
 - **Webhook:** add a webhook route that verifies the provider's signature and calls `ledger.purchase(userId, product, transactionId)`, which applies each transaction only once.
 - **Regional prices** (for example $3 in South Asia, more elsewhere) are set in the payment provider.
 
-## Password reset by email
+## Email confirmation and password reset
 
 "Forgot your password?" (on the website, and in the app's sign-in) emails a one-time link that works for an hour.
 
@@ -189,16 +205,18 @@ There is no registered business yet, so payments start manual:
    ```
    PUBLIC_WEB_URL=https://cutroom.aashirnoman.dev
    RESEND_API_KEY=re_...
-   MAIL_FROM=Cutroom <no-reply@aashirnoman.dev>
+   MAIL_FROM=Taraash <no-reply@aashirnoman.dev>
    ```
 
 4. Run `systemctl restart cutroom-cloud`.
 
-**Without a key:** reset emails are printed to the Cloud's log (`journalctl -u cutroom-cloud`). You can still hand a link over by hand in an emergency.
+The same email setup sends the 6-digit confirmation codes (see *Keeping free AI affordable*).
+
+**Without a key:** confirmation codes and reset emails are printed to the Cloud's log (`journalctl -u cutroom-cloud`). You can still hand a link over by hand in an emergency.
 
 ## When OpenRouter refuses
 
-Sometimes the problem is on Cutroom's side: the OpenRouter account is out of credit (402), or the key is wrong (401). Then people get a plain message, "Cutroom AI is temporarily unavailable… your credits are safe", never OpenRouter's own advice to top up *its* account. Nothing is charged.
+Sometimes the problem is on Taraash's side: the OpenRouter account is out of credit (402), or the key is wrong (401). Then people get a plain message, "Taraash AI is temporarily unavailable… your credits are safe", never OpenRouter's own advice to top up *its* account. Nothing is charged.
 
 The Cloud log gets an `ALERT` line. With `ALERT_EMAIL` set, and Resend set up, you also get an email, at most once an hour for each kind of problem.
 
@@ -228,6 +246,9 @@ Watch the OpenRouter balance, and turn on its low-balance email and auto top-up 
 | `POST /v1/account/signup` | `{ email, password, name?, device?, referral? }` → `{ token, account }` |
 | `POST /v1/account/login` | `{ email, password, device? }` → `{ token, account }` |
 | `POST /v1/account/logout` | revoke this token |
+| `POST /v1/account/verify` | `{ email, code }` → account; confirms the email and gives the free credits |
+| `POST /v1/account/verify/resend` | (token) email a new 6-digit code |
+| `POST /v1/account/forgot`, `/reset` | password reset by email |
 | `GET /v1/account` | plan, credits by bucket, next reset |
 | `GET /v1/account/usage` | ledger rows (model, tokens, cost) and this period's totals |
-| `POST /v1/chat/completions` | OpenAI-compatible, streaming or not, billed in credits. `402 out_of_credits`, `403 pro_model` |
+| `POST /v1/chat/completions` | OpenAI-compatible, streaming or not, billed in credits. `402 out_of_credits` or `verify_email`, `403 pro_model`, `429 free_budget` |

@@ -40,7 +40,7 @@ const PRESETS: { key: string; label: string; hint: string; provider: Omit<Provid
 ];
 
 const NAV: { id: SettingsSection; label: string; icon: React.ElementType; hue: string }[] = [
-  { id: 'cloud', label: 'Cutroom AI', icon: Sparkles, hue: 'text-hue-ember' },
+  { id: 'cloud', label: 'Taraash AI', icon: Sparkles, hue: 'text-hue-ember' },
   { id: 'models', label: 'AI models', icon: Brain, hue: 'text-hue-violet' },
   { id: 'speech', label: 'Voice & speech', icon: Mic, hue: 'text-hue-green' },
   { id: 'media', label: 'Media & search keys', icon: KeyRound, hue: 'text-hue-amber' },
@@ -124,7 +124,7 @@ const ProviderCard: React.FC<{ p: Provider; readOnly?: boolean; onChange: (p: Pr
       <div className="mb-3 flex items-center gap-2">
         <span className="font-semibold">{p.name}</span>
         <Badge>{p.type}</Badge>
-        {readOnly && <Badge tone="accent">{p.id === 'cutroom' ? 'your Cutroom AI account' : 'from environment'}</Badge>}
+        {readOnly && <Badge tone="accent">{p.id === 'taraash' ? 'your Taraash AI account' : 'from environment'}</Badge>}
         <span className="flex-1" />
         {!readOnly && (
           <button className="btn btn-sm btn-ghost text-dim hover:text-danger" onClick={onRemove}>
@@ -217,8 +217,8 @@ const ModelPicker: React.FC<{ label: string; hint: string; value: ModelRef | und
 };
 
 const ModelsSection: React.FC<{ s: Settings; eff: Settings; set: (s: Settings) => void }> = ({ s, eff, set }) => {
-  // read-only: keys from the environment, and the Cutroom AI account (Settings → Cutroom AI)
-  const envProviders = eff.llm.providers.filter((p) => (p.id.startsWith('env-') || p.id === 'cutroom') && !s.llm.providers.some((x) => x.id === p.id));
+  // read-only: keys from the environment, and the Taraash AI account (Settings → Taraash AI)
+  const envProviders = eff.llm.providers.filter((p) => (p.id.startsWith('env-') || p.id === 'taraash') && !s.llm.providers.some((x) => x.id === p.id));
   const all = [...s.llm.providers, ...envProviders];
   const setLlm = (patch: Partial<Settings['llm']>) => set({ ...s, llm: { ...s.llm, ...patch } });
   const add = (key: string) => {
@@ -237,13 +237,13 @@ const ModelsSection: React.FC<{ s: Settings; eff: Settings; set: (s: Settings) =
       <H title="AI models">
         The Director works with any modern LLM that supports tool calling. Bring your own key — it stays on this computer (data/settings.json). Vision-capable models (GPT‑5, Gemini 2.5, Claude) can also look at your footage and preview frames.
       </H>
-      {!eff.llm.providers.some((p) => p.id === 'cutroom') && (
+      {!eff.llm.providers.some((p) => p.id === 'taraash') && (
         <button onClick={() => useStudio.setState({ settingsSection: 'cloud' })} className="flex items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-left transition-colors hover:border-accent/70">
           <span className="tile size-9 text-hue-ember">
             <Sparkles className="size-4.5" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-semibold">No API key? Use Cutroom AI</span>
+            <span className="block text-sm font-semibold">No API key? Use Taraash AI</span>
             <span className="block text-xs text-muted">Free credits to start, then $3 a month or pay as you go. Nothing to set up.</span>
           </span>
         </button>
@@ -551,10 +551,10 @@ const McpSection: React.FC<{ s: Settings; set: (s: Settings) => void }> = ({ s, 
   return (
     <div className="flex flex-col gap-5">
       <H title="MCP & integrations">
-        Cutroom is an MCP server: Claude Code, Claude Desktop, Cursor and other MCP clients can edit your projects with the same 40 tools the Director uses. It is also an MCP client: connect external servers and the Director gains their tools.
+        Taraash is an MCP server: Claude Code, Claude Desktop, Cursor and other MCP clients can edit your projects with the same 40 tools the Director uses. It is also an MCP client: connect external servers and the Director gains their tools.
       </H>
       <Card className="grid gap-3">
-        <div className="text-sm font-semibold">Use Cutroom from Claude Code</div>
+        <div className="text-sm font-semibold">Use Taraash from Claude Code</div>
         <CopyLine text={`claude mcp add --transport http director-studio ${origin}/mcp`} />
         <div className="text-sm font-semibold">Claude Desktop / Cursor (stdio)</div>
         <p className="-mt-2 text-[11px] text-dim">Add to the client’s MCP config. It connects to this running studio, or starts one if needed.</p>
@@ -625,7 +625,7 @@ const YouTubeSection: React.FC<{ s: Settings; set: (s: Settings) => void; save: 
   };
   const yt = s.youtube;
   const hosted = useStudio((st) => Boolean(st.system?.hosted));
-  // on the website without Cutroom's Google sign-in, people can't make one of their own: say so
+  // on the website without Taraash's Google sign-in, people can't make one of their own: say so
   if (hosted && status && !status.builtIn && !yt.clientId)
     return (
       <div className="flex flex-col gap-5">
@@ -635,11 +635,11 @@ const YouTubeSection: React.FC<{ s: Settings; set: (s: Settings) => void; save: 
           <a className="text-accent-2 hover:underline" href="https://studio.youtube.com" target="_blank" rel="noreferrer">
             YouTube Studio
           </a>
-          . The title, description, chapters and tags Cutroom writes are in Export → YouTube, ready to copy.
+          . The title, description, chapters and tags Taraash writes are in Export → YouTube, ready to copy.
         </Card>
       </div>
     );
-  // the website signs people in to YouTube with Cutroom's own Google app: one click
+  // the website signs people in to YouTube with Taraash's own Google app: one click
   if (status?.builtIn && !yt.clientId)
     return (
       <div className="flex flex-col gap-5">
@@ -729,7 +729,7 @@ export const SettingsDialog: React.FC = () => {
   const section = useStudio((s) => s.settingsSection);
   const close = useStudio((s) => s.closeSettings);
   const refreshSystem = useStudio((s) => s.refreshSystem);
-  // on the Cutroom website there are no MCP servers to set up
+  // on the Taraash website there are no MCP servers to set up
   const hosted = useStudio((s) => Boolean(s.system?.hosted));
   const [saved, setSaved] = useState<Settings | null>(null);
   const [effective, setEffective] = useState<Settings | null>(null);
@@ -749,7 +749,7 @@ export const SettingsDialog: React.FC = () => {
   }, [open]);
 
   /**
-   * Cutroom AI (or the free Gemini key) changed the models on the server: take them over without
+   * Taraash AI (or the free Gemini key) changed the models on the server: take them over without
    * losing other unsaved edits (a Save must not bring a removed key back, or drop a new one).
    */
   const reloadModels = () =>

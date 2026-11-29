@@ -48,8 +48,8 @@ const SignIn: React.FC<{ status: CloudStatus; onDone: (s: CloudStatus) => void }
         mode === 'signup'
           ? s.account?.verified === false
             ? `Welcome! Enter the code we emailed you to get ${fmt(s.account.pendingCredits ?? 0)} free credits`
-            : `Welcome to Cutroom AI: ${fmt(s.account?.credits.total ?? 0)} free credits`
-          : 'Signed in to Cutroom AI',
+            : `Welcome to Taraash AI: ${fmt(s.account?.credits.total ?? 0)} free credits`
+          : 'Signed in to Taraash AI',
       );
       onDone(s);
     } catch (err) {
@@ -153,7 +153,7 @@ const VerifyEmail: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) =>
 
 const Account: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) => void }> = ({ status, onChange }) => {
   const a = status.account;
-  // on the website, signing out of Cutroom AI is signing out of the site
+  // on the website, signing out of Taraash AI is signing out of the site
   const hosted = useStudio((s) => Boolean(s.system?.hosted));
   const [storage, setStorage] = useState<{ usedMb: number; limitMb: number | null } | null>(null);
   useEffect(() => {
@@ -182,11 +182,11 @@ const Account: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) => voi
       setBusy(false);
     }
   };
-  if (!a) return <Card className="text-xs text-warn">{status.error ?? 'Cutroom Cloud is not reachable right now.'}</Card>;
+  if (!a) return <Card className="text-xs text-warn">{status.error ?? 'Taraash Cloud is not reachable right now.'}</Card>;
   const used = a.monthlyAllowance ? Math.max(0, a.credits.monthly) / a.monthlyAllowance : 0;
   const options = status.models.map((m) => ({ value: m.id, label: `${m.name}${m.tier === 'premium' ? ' · Pro' : ''}` }));
-  const main = status.main?.providerId === 'cutroom' ? status.main.model : '';
-  const fast = status.fast?.providerId === 'cutroom' ? status.fast.model : '';
+  const main = status.main?.providerId === 'taraash' ? status.main.model : '';
+  const fast = status.fast?.providerId === 'taraash' ? status.fast.model : '';
   return (
     <>
       {a.verified === false && <VerifyEmail status={status} onChange={onChange} />}
@@ -197,7 +197,7 @@ const Account: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) => voi
             {a.name && <div className="truncate text-[11px] text-dim">{a.email}</div>}
           </div>
           <Badge tone={a.plan === 'free' ? 'default' : 'accent'}>{a.planName} plan</Badge>
-          <button className="btn btn-sm btn-ghost text-dim" disabled={busy} onClick={() => (hosted ? window.location.assign('/logout') : void run(() => api.cloudLogout(), 'Signed out of Cutroom AI'))}>
+          <button className="btn btn-sm btn-ghost text-dim" disabled={busy} onClick={() => (hosted ? window.location.assign('/logout') : void run(() => api.cloudLogout(), 'Signed out of Taraash AI'))}>
             <LogOut className="size-3.5" /> Sign out
           </button>
         </div>
@@ -223,7 +223,7 @@ const Account: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) => voi
                 {storage.limitMb ? ` of ${size(storage.limitMb)}` : ''}
               </span>
             )}
-            {a.plan === 'free' && <span>Free plan renders end with a small “Made with Cutroom” badge (Creator removes it)</span>}
+            {a.plan === 'free' && <span>Free plan renders end with a small “Made with Taraash” badge (Creator removes it)</span>}
           </div>
         </div>
         {status.inUse ? (
@@ -238,8 +238,8 @@ const Account: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) => voi
         ) : (
           <div className="flex items-center gap-3 border-t border-line pt-3">
             <span className="flex-1 text-xs text-muted">The Director uses your own AI provider right now.</span>
-            <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void run(() => api.cloudUse(), 'The Director now runs on Cutroom AI')}>
-              <Sparkles className="size-3.5" /> Use Cutroom AI
+            <button className="btn btn-primary btn-sm" disabled={busy} onClick={() => void run(() => api.cloudUse(), 'The Director now runs on Taraash AI')}>
+              <Sparkles className="size-3.5" /> Use Taraash AI
             </button>
           </div>
         )}
@@ -314,7 +314,7 @@ const Plans: React.FC<{ status: CloudStatus }> = ({ status }) => {
   );
 };
 
-/** Invite friends: they get extra credits, you get credits when they really use Cutroom AI and when they buy. */
+/** Invite friends: they get extra credits, you get credits when they really use Taraash AI and when they buy. */
 const Invite: React.FC<{ account: NonNullable<CloudStatus['account']> }> = ({ account }) => {
   const [plans, setPlans] = useState<CloudPlans | null>(null);
   useEffect(() => {
@@ -325,7 +325,7 @@ const Invite: React.FC<{ account: NonNullable<CloudStatus['account']> }> = ({ ac
   }, []);
   const r = plans?.referral;
   const code = account.referralCode;
-  const message = `I edit my YouTube videos with ${PRODUCT.name}, an AI video editor. Sign up in Settings → Cutroom AI with my invite code ${code}${r ? ` for ${fmt(r.invitee)} extra free AI credits` : ''}: ${PRODUCT.site}`;
+  const message = `I edit my YouTube videos with ${PRODUCT.name}, an AI video editor. Sign up in Settings → Taraash AI with my invite code ${code}${r ? ` for ${fmt(r.invitee)} extra free AI credits` : ''}: ${PRODUCT.site}`;
   const stats = account.referrals;
   return (
     <Card className="grid gap-2.5" data-testid="cloud-invite">
@@ -334,7 +334,7 @@ const Invite: React.FC<{ account: NonNullable<CloudStatus['account']> }> = ({ ac
       </div>
       {r && (
         <p className="text-[11px] leading-relaxed text-muted">
-          Friends who join with your code get {fmt(r.invitee)} extra credits. You get {fmt(r.active)} when they start using Cutroom AI, and {fmt(r.purchase)} when they buy a plan or credits.
+          Friends who join with your code get {fmt(r.invitee)} extra credits. You get {fmt(r.active)} when they start using Taraash AI, and {fmt(r.purchase)} when they buy a plan or credits.
         </p>
       )}
       <div className="flex items-center gap-2">
@@ -385,7 +385,7 @@ export const CloudSection: React.FC<{ onChanged: () => void }> = ({ onChanged })
     <div className="flex flex-col gap-5">
       <div className="mb-1">
         <h3 className="flex items-center gap-2 text-base font-bold">
-          Cutroom AI <Badge tone="accent">no API keys</Badge>
+          Taraash AI <Badge tone="accent">no API keys</Badge>
         </h3>
         <p className="mt-1 text-xs leading-relaxed text-muted">
           AI that works the moment you sign in: the Director, Find Shorts, titles and translations run on the best low-cost models (open models like DeepSeek and Qwen, Gemini Flash, and Pro models when you need them). Start with free credits, then pay only for what you use. Prefer your own key? Add a provider under AI models instead.
@@ -411,8 +411,8 @@ export const CloudSection: React.FC<{ onChanged: () => void }> = ({ onChanged })
       {!hosted && (
       <details className="text-xs text-dim">
         <summary className="cursor-pointer select-none">Advanced</summary>
-        <Field className="mt-2" label="Cutroom Cloud server" hint="Only change this if you run your own Cutroom Cloud. Clear it to go back to Cutroom's server.">
-          <input className="field font-mono text-xs" aria-label="Cutroom Cloud server" value={url} onChange={(e) => setUrl(e.target.value)} onBlur={() => void saveUrl()} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
+        <Field className="mt-2" label="Taraash Cloud server" hint="Only change this if you run your own Taraash Cloud. Clear it to go back to Taraash's server.">
+          <input className="field font-mono text-xs" aria-label="Taraash Cloud server" value={url} onChange={(e) => setUrl(e.target.value)} onBlur={() => void saveUrl()} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />
         </Field>
       </details>
       )}

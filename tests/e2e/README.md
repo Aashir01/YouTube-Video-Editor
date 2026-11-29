@@ -1,6 +1,6 @@
 # End-to-end tests
 
-Browser tests that use Cutroom like a person does: clicking, dragging, typing and exporting in a real Chromium, against a real server.
+Browser tests that use Taraash like a person does: clicking, dragging, typing and exporting in a real Chromium, against a real server.
 
 ```bash
 npm run test:e2e                       # every suite (about 8 minutes)
@@ -10,7 +10,7 @@ npm run test:e2e -- --keep             # keep the temporary data folder afterwar
 
 **Requirements:**
 - FFmpeg on your `PATH` (or `FFMPEG_PATH`).
-- Playwright's Chromium, installed once with `npx playwright install chromium`. To use another Chrome or Chromium binary, set `CUTROOM_E2E_CHROME`.
+- Playwright's Chromium, installed once with `npx playwright install chromium`. To use another Chrome or Chromium binary, set `TARAASH_E2E_CHROME`.
 
 **What the runner (`run.mjs`) does:**
 1. Builds the test media in `.fixtures/` with FFmpeg (`fixtures.mjs`).

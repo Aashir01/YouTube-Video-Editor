@@ -1,6 +1,6 @@
 /**
- * One Cutroom app ("studio") per signed-in person: started on first use with its own data folder
- * and the person's Cutroom AI sign-in, reached only through the hub (it listens on 127.0.0.1),
+ * One Taraash app ("studio") per signed-in person: started on first use with its own data folder
+ * and the person's Taraash AI sign-in, reached only through the hub (it listens on 127.0.0.1),
  * and stopped after a while without use unless it is busy (rendering, an AI run, a job).
  */
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -12,7 +12,7 @@ import crypto from 'node:crypto';
 import { APP_ROOT, type HubConfig } from './config';
 import type { HostedAccount } from '../shared/hosted-seed';
 
-export const STUDIO_HEADER = 'x-cutroom-studio';
+export const STUDIO_HEADER = 'x-taraash-studio';
 
 export interface Studio {
   userId: string;
@@ -63,7 +63,7 @@ const freePort = () =>
   });
 
 /** What a studio gets from the hub's environment: nothing secret, only what it needs to run. */
-const PASS_ENV = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'FFMPEG_PATH', 'FFPROBE_PATH', 'DIRECTOR_BROWSER', 'REMOTION_BROWSER_EXECUTABLE', 'PLAYWRIGHT_BROWSERS_PATH', 'CUTROOM_YOUTUBE_API_BASE', 'CUTROOM_GOOGLE_OAUTH_BASE', 'CUTROOM_GOOGLE_AUTH_URL', 'CUTROOM_GEMINI_API_BASE', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
+const PASS_ENV = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'FFMPEG_PATH', 'FFPROBE_PATH', 'DIRECTOR_BROWSER', 'REMOTION_BROWSER_EXECUTABLE', 'PLAYWRIGHT_BROWSERS_PATH', 'TARAASH_YOUTUBE_API_BASE', 'TARAASH_GOOGLE_OAUTH_BASE', 'TARAASH_GOOGLE_AUTH_URL', 'TARAASH_GEMINI_API_BASE', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
 
 export const userDir = (cfg: HubConfig, userId: string) => {
   if (!/^[\w-]{3,64}$/.test(userId)) throw new Error('Bad account id');
@@ -126,7 +126,7 @@ export class Studios {
   }
 
   private async start(userId: string): Promise<Studio> {
-    if (this.running.size >= this.cfg.maxApps && !(await this.makeRoom())) throw new StudioFullError('The Cutroom website is busy right now. Try again in a few minutes.');
+    if (this.running.size >= this.cfg.maxApps && !(await this.makeRoom())) throw new StudioFullError('The Taraash website is busy right now. Try again in a few minutes.');
     const dir = userDir(this.cfg, userId);
     const dataDir = path.join(dir, 'data');
     const account = await this.account(userId);
@@ -154,19 +154,19 @@ export class Studios {
       NODE_ENV: 'production',
       HOME: dir,
       TMPDIR: path.join(dir, 'tmp'),
-      CUTROOM_HOSTED_ACCOUNT: JSON.stringify(handed),
-      CUTROOM_STUDIO_SECRET: secret,
+      TARAASH_HOSTED_ACCOUNT: JSON.stringify(handed),
+      TARAASH_STUDIO_SECRET: secret,
       // one heavy project can't take the whole server's memory
       NODE_OPTIONS: `--max-old-space-size=${Number(process.env.STUDIO_MEMORY_MB) || 3072}`,
       DIRECTOR_DATA_DIR: dataDir,
-      CUTROOM_HOSTED: '1',
-      CUTROOM_CLOUD_URL: this.cfg.cloudUrl,
-      CUTROOM_SHARED_CACHE: path.join(this.cfg.data, 'shared-cache'),
-      CUTROOM_STORAGE_LIMIT_MB: String(account.plan === 'free' ? this.cfg.storageFreeMb : this.cfg.storageCreatorMb),
-      CUTROOM_MAX_UPLOAD_MB: String(this.cfg.maxUploadMb),
-      CUTROOM_RENDER_CONCURRENCY: String(this.cfg.renderConcurrency),
-      // Cutroom's Google sign-in for YouTube uploads (one for the whole website)
-      ...(this.cfg.googleClientId && this.cfg.googleClientSecret ? { CUTROOM_GOOGLE_CLIENT_ID: this.cfg.googleClientId, CUTROOM_GOOGLE_CLIENT_SECRET: this.cfg.googleClientSecret } : {}),
+      TARAASH_HOSTED: '1',
+      TARAASH_CLOUD_URL: this.cfg.cloudUrl,
+      TARAASH_SHARED_CACHE: path.join(this.cfg.data, 'shared-cache'),
+      TARAASH_STORAGE_LIMIT_MB: String(account.plan === 'free' ? this.cfg.storageFreeMb : this.cfg.storageCreatorMb),
+      TARAASH_MAX_UPLOAD_MB: String(this.cfg.maxUploadMb),
+      TARAASH_RENDER_CONCURRENCY: String(this.cfg.renderConcurrency),
+      // Taraash's Google sign-in for YouTube uploads (one for the whole website)
+      ...(this.cfg.googleClientId && this.cfg.googleClientSecret ? { TARAASH_GOOGLE_CLIENT_ID: this.cfg.googleClientId, TARAASH_GOOGLE_CLIENT_SECRET: this.cfg.googleClientSecret } : {}),
     });
     const logFile = path.join(this.cfg.data, 'logs', `${userId}.log`);
     const log = fs.openSync(logFile, 'w', 0o600);

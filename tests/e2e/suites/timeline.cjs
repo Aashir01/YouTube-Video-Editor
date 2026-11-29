@@ -18,10 +18,10 @@ const { BASE, post, upload, waitReady, ops, getProject, clips, check, launch, me
   await page.locator('[data-clip-id="vid"]').waitFor({ timeout: 20000 });
   await page.waitForTimeout(1200);
   const seekTo = async (t) => {
-    await page.evaluate((t) => window.cutroom.seek(t), t);
+    await page.evaluate((t) => window.taraash.seek(t), t);
     await page.waitForTimeout(250);
   };
-  const time = () => page.evaluate(() => window.cutroom.state().time);
+  const time = () => page.evaluate(() => window.taraash.state().time);
 
   // filmstrip tiles render from the sprite
   const tiles = await page.locator('[data-clip-id="vid"] div[style*="strip.jpg"]').count();
@@ -37,7 +37,7 @@ const { BASE, post, upload, waitReady, ops, getProject, clips, check, launch, me
   await shot('01-marquee');
   await page.mouse.up();
   await page.waitForTimeout(200);
-  const selCount = await page.evaluate(() => window.cutroom.state().selection.length);
+  const selCount = await page.evaluate(() => window.taraash.state().selection.length);
   check(selCount === 2, `marquee selected ${selCount} clips`);
 
   // copy / paste the text clip at 12s (past the end of the video)
@@ -126,10 +126,10 @@ const { BASE, post, upload, waitReady, ops, getProject, clips, check, launch, me
   await page.waitForTimeout(300);
   await page.keyboard.press('l');
   await page.waitForTimeout(200);
-  const rate = await page.evaluate(() => window.cutroom.state().playbackRate);
+  const rate = await page.evaluate(() => window.taraash.state().playbackRate);
   await page.keyboard.press('k');
   await page.waitForTimeout(200);
-  const rateAfter = await page.evaluate(() => window.cutroom.state().playbackRate);
+  const rateAfter = await page.evaluate(() => window.taraash.state().playbackRate);
   check(rate === 2 && rateAfter === 1, `shuttle L,L -> ${rate}×, K -> ${rateAfter}×`);
 
   // compact tracks

@@ -9,7 +9,7 @@ import { loadHubConfig } from './config';
 import { createHub } from './server';
 import { Sessions } from './sessions';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cutroom-hub-test-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'taraash-hub-test-'));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 describe('sessions', () => {
@@ -47,10 +47,10 @@ describe('shared cache', () => {
 });
 
 describe('studio settings', () => {
-  it('signs the studio in to Cutroom AI and keeps what the person chose', () => {
+  it('signs the studio in to Taraash AI and keeps what the person chose', () => {
     let s = applyHostedAccount({}, { token: 'crk_a', email: 'a@example.com', plan: 'free', renderConcurrency: 2, youtubeApiKey: 'yt-shared' });
     expect(s.cloud).toMatchObject({ token: 'crk_a', plan: 'free', url: '' });
-    expect(s.llm.main).toEqual({ providerId: 'cutroom', model: 'auto' });
+    expect(s.llm.main).toEqual({ providerId: 'taraash', model: 'auto' });
     expect(s.render.concurrency).toBe(2);
     expect(s.keys.youtube).toBe('yt-shared');
     // later starts: a new token, the person's own model choice and MCP servers off
@@ -73,7 +73,7 @@ describe('the website', () => {
 
   beforeAll(async () => {
     studio = http.createServer((req, res) => {
-      seen.push({ url: req.url, cookie: req.headers.cookie, xff: String(req.headers['x-forwarded-for'] ?? ''), secret: String(req.headers['x-cutroom-studio'] ?? '') });
+      seen.push({ url: req.url, cookie: req.headers.cookie, xff: String(req.headers['x-forwarded-for'] ?? ''), secret: String(req.headers['x-taraash-studio'] ?? '') });
       if (req.url === '/api/projects/p/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         res.write('data: {"type":"hello"}\n\n');
@@ -137,7 +137,7 @@ describe('the website', () => {
     expect(r.status).toBe(303);
     expect(r.headers.get('location')).toBe('/?project=p1');
     const cookie = r.headers.get('set-cookie')!;
-    expect(cookie).toMatch(/^cutroom_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Lax/);
+    expect(cookie).toMatch(/^taraash_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Lax/);
     const c = cookie.split(';')[0]!;
     const api = await (await fetch(`${base}/api/projects?x=1`, { headers: { cookie: c } })).json();
     expect(api).toEqual({ studio: true, url: '/api/projects?x=1' });

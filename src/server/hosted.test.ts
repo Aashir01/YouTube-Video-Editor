@@ -2,8 +2,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-process.env.DIRECTOR_DATA_DIR ??= path.join(os.tmpdir(), `cutroom-hosted-test-${process.pid}`);
-process.env.CUTROOM_FORCE_URL_GUARD = '1';
+process.env.DIRECTOR_DATA_DIR ??= path.join(os.tmpdir(), `taraash-hosted-test-${process.pid}`);
+process.env.TARAASH_FORCE_URL_GUARD = '1';
 const { assertPublicUrl, isPrivateAddress } = await import('./hosted');
 
 describe('website URL guard', () => {

@@ -2,10 +2,22 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-process.env.DIRECTOR_DATA_DIR ??= path.join(os.tmpdir(), `cutroom-config-test-${process.pid}`);
-const { SettingsSchema, maskedSettings, mergeSettingsUpdate, cloudUrl, madeWithCutroom } = await import('./config');
+process.env.DIRECTOR_DATA_DIR ??= path.join(os.tmpdir(), `taraash-config-test-${process.pid}`);
+// set the way it was before the rename to Taraash
+process.env.CUTROOM_E2E_LEGACY_CHECK = 'kept';
+const { SettingsSchema, maskedSettings, mergeSettingsUpdate, cloudUrl, madeWithTaraash, saveSettings, getSavedSettings } = await import('./config');
 
-describe('Cutroom AI settings', () => {
+describe('the rename from Cutroom', () => {
+  it('reads settings made under the old name', () => {
+    expect(process.env.TARAASH_E2E_LEGACY_CHECK).toBe('kept');
+    expect(process.env.CUTROOM_E2E_LEGACY_CHECK).toBeUndefined();
+    saveSettings({ ...SettingsSchema.parse({}), llm: { ...SettingsSchema.parse({}).llm, main: { providerId: 'cutroom', model: 'auto' }, fast: { providerId: 'cutroom', model: 'auto-fast' } } });
+    expect(getSavedSettings().llm.main).toEqual({ providerId: 'taraash', model: 'auto' });
+    expect(getSavedSettings().llm.fast).toEqual({ providerId: 'taraash', model: 'auto-fast' });
+  });
+});
+
+describe('Taraash AI settings', () => {
   const signedIn = SettingsSchema.parse({ cloud: { token: 'crk_secret', email: 'a@example.com', url: '' } });
 
   it('never sends the token to the browser and keeps it when the browser saves other settings', () => {
@@ -16,23 +28,23 @@ describe('Cutroom AI settings', () => {
     expect(next.render.quality).toBe('high');
   });
 
-  it('puts the "Made with Cutroom" badge only on the free Cutroom AI plan', () => {
-    expect(madeWithCutroom({ ...signedIn, cloud: { ...signedIn.cloud, plan: 'free' } })).toBe(true);
-    expect(madeWithCutroom({ ...signedIn, cloud: { ...signedIn.cloud, plan: 'creator' } })).toBe(false);
-    expect(madeWithCutroom({ ...signedIn, cloud: { ...signedIn.cloud, token: '', plan: 'free' } })).toBe(false);
+  it('puts the "Made with Taraash" badge only on the free Taraash AI plan', () => {
+    expect(madeWithTaraash({ ...signedIn, cloud: { ...signedIn.cloud, plan: 'free' } })).toBe(true);
+    expect(madeWithTaraash({ ...signedIn, cloud: { ...signedIn.cloud, plan: 'creator' } })).toBe(false);
+    expect(madeWithTaraash({ ...signedIn, cloud: { ...signedIn.cloud, token: '', plan: 'free' } })).toBe(false);
   });
 
-  it("uses Cutroom's own server unless one is set", () => {
-    const saved = process.env.CUTROOM_CLOUD_URL;
-    delete process.env.CUTROOM_CLOUD_URL;
+  it("uses Taraash's own server unless one is set", () => {
+    const saved = process.env.TARAASH_CLOUD_URL;
+    delete process.env.TARAASH_CLOUD_URL;
     try {
       expect(cloudUrl(SettingsSchema.parse({}))).toBe('https://cloud.cutroom.aashirnoman.dev');
-      process.env.CUTROOM_CLOUD_URL = 'http://localhost:8787/';
+      process.env.TARAASH_CLOUD_URL = 'http://localhost:8787/';
       expect(cloudUrl(SettingsSchema.parse({}))).toBe('http://localhost:8787');
       expect(cloudUrl(SettingsSchema.parse({ cloud: { url: 'https://mine.example.com' } }))).toBe('https://mine.example.com');
     } finally {
-      if (saved === undefined) delete process.env.CUTROOM_CLOUD_URL;
-      else process.env.CUTROOM_CLOUD_URL = saved;
+      if (saved === undefined) delete process.env.TARAASH_CLOUD_URL;
+      else process.env.TARAASH_CLOUD_URL = saved;
     }
   });
 

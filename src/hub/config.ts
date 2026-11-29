@@ -1,9 +1,9 @@
 /**
- * The Cutroom website (web hub) settings, from the environment or .env.hub next to the app.
+ * The Taraash website (web hub) settings, from the environment or .env.hub next to the app.
  *
  *   HUB_PORT, HUB_HOST          where the hub listens (default 127.0.0.1:8080, behind Caddy)
  *   HUB_DATA                    users' folders, sessions and shared caches (default data/web)
- *   CLOUD_URL                   Cutroom Cloud for sign-in and AI (default http://127.0.0.1:8787, same server)
+ *   CLOUD_URL                   Taraash Cloud for sign-in and AI (default http://127.0.0.1:8787, same server)
  *   TRUST_PROXY                 read client addresses from X-Forwarded-For (behind Caddy)
  *   HUB_MAX_APPS                most studios running at once (default 40)
  *   HUB_IDLE_MINUTES            stop a studio this long after its last use, unless it is busy (default 20)

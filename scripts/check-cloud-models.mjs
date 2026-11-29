@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Check that every model in Cutroom Cloud's catalog still exists on OpenRouter (models get
+// Check that every model in Taraash Cloud's catalog still exists on OpenRouter (models get
 // retired). Free: it reads OpenRouter's public model list, no requests are billed.
 //   node scripts/check-cloud-models.mjs            the built-in catalog
 //   CLOUD_MODELS=models.json node scripts/...      your own catalog file

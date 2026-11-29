@@ -373,7 +373,7 @@ export const CanvasOverlay: React.FC<{ canvasWidth: number; canvasHeight: number
     st.select([el.dataset.clipBox!]);
     st.setRightTab('inspector');
     // after the Inspector has mounted its text field
-    if (el.dataset.clipKind === 'text') setTimeout(() => window.dispatchEvent(new CustomEvent('cutroom:focus-text')), 80);
+    if (el.dataset.clipKind === 'text') setTimeout(() => window.dispatchEvent(new CustomEvent('taraash:focus-text')), 80);
   };
 
   const sel = rects.sel;

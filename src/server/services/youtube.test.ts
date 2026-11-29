@@ -21,9 +21,9 @@ describe('YouTube upload metadata', () => {
     expect(meta.status.privacyStatus).toBe('unlisted');
   });
 
-  it('credits Cutroom in the description on the free Cutroom AI plan', () => {
+  it('credits Taraash in the description on the free Taraash AI plan', () => {
     const meta = videoMetadata(project(), { privacy: 'private', madeWith: true });
-    expect(meta.snippet.description).toMatch(/\n\nEdited with Cutroom: https:\/\/github\.com\//);
+    expect(meta.snippet.description).toMatch(/\n\nEdited with Taraash: https:\/\/github\.com\//);
   });
 
   it('leaves localizations out when there are none', () => {

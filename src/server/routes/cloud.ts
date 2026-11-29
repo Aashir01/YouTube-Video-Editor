@@ -1,18 +1,18 @@
 /**
- * Cutroom AI in the app: sign in to Cutroom Cloud, keep the token in settings (the gateway then
- * shows up as the "Cutroom AI" provider) and read the plan, credits and usage for the UI.
+ * Taraash AI in the app: sign in to Taraash Cloud, keep the token in settings (the gateway then
+ * shows up as the "Taraash AI" provider) and read the plan, credits and usage for the UI.
  *
  *   GET  /api/cloud            status: signed in?, account, server URL
  *   POST /api/cloud/signup     { email, password, name?, referral?, use? }
  *   POST /api/cloud/login      { email, password, use? }
  *   POST /api/cloud/logout
- *   POST /api/cloud/use        make Cutroom AI the Director's models { main?, fast? }
+ *   POST /api/cloud/use        make Taraash AI the Director's models { main?, fast? }
  *   GET  /api/cloud/usage
  *   GET  /api/cloud/plans
  *   POST /api/cloud/verify     { code } confirm the email: the free credits arrive
  *   POST /api/cloud/verify/resend
  *   POST /api/cloud/gemini     { key } connect the person's own free Gemini key and run the Director on it
- *   DELETE /api/cloud/gemini   remove it (back to Cutroom AI)
+ *   DELETE /api/cloud/gemini   remove it (back to Taraash AI)
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
@@ -42,7 +42,7 @@ const call = async <T>(path: string, init: { method?: string; body?: unknown; to
       signal: AbortSignal.timeout(15_000),
     });
   } catch (err) {
-    throw new CloudCallError(502, `Cutroom Cloud is not reachable at ${cloudUrl(s)} (${(err as Error).message}). Check your internet connection, or the server address under Advanced.`);
+    throw new CloudCallError(502, `Taraash Cloud is not reachable at ${cloudUrl(s)} (${(err as Error).message}). Check your internet connection, or the server address under Advanced.`);
   }
   const text = await res.text();
   let body: unknown;
@@ -51,7 +51,7 @@ const call = async <T>(path: string, init: { method?: string; body?: unknown; to
   } catch {
     body = undefined;
   }
-  if (!res.ok) throw new CloudCallError(res.status, (body as { error?: { message?: string } })?.error?.message ?? `Cutroom Cloud answered ${res.status}`);
+  if (!res.ok) throw new CloudCallError(res.status, (body as { error?: { message?: string } })?.error?.message ?? `Taraash Cloud answered ${res.status}`);
   return body as T;
 };
 
@@ -67,13 +67,13 @@ const fetchModels = async () => (await call<{ data: CloudModelInfo[] }>('/models
 
 const pointsAtCloud = (s: Settings) => s.llm.main?.providerId === CLOUD_PROVIDER_ID || s.llm.fast?.providerId === CLOUD_PROVIDER_ID;
 
-/** Make Cutroom AI run the Director (main) and the small jobs (fast). */
+/** Make Taraash AI run the Director (main) and the small jobs (fast). */
 const useCloud = (s: Settings, main = 'auto', fast = 'auto-fast'): Settings => ({
   ...s,
   llm: { ...s.llm, main: { providerId: CLOUD_PROVIDER_ID, model: main }, fast: { providerId: CLOUD_PROVIDER_ID, model: fast } },
 });
 
-/** Forget the sign-in here; models that pointed at Cutroom AI go back to the user's own provider, if any. */
+/** Forget the sign-in here; models that pointed at Taraash AI go back to the user's own provider, if any. */
 const signedOut = (s: Settings): Settings => {
   const own = s.llm.providers.find((p) => p.id !== CLOUD_PROVIDER_ID && p.apiKey && p.models.length);
   const back = (ref: Settings['llm']['main'], i: number) => (ref?.providerId !== CLOUD_PROVIDER_ID ? ref : own ? { providerId: own.id, model: own.models[Math.min(i, own.models.length - 1)]! } : undefined);
@@ -116,10 +116,10 @@ const signIn = (kind: 'signup' | 'login') => async (c: Context) => {
   try {
     const body = Credentials.parse(await c.req.json());
     const r = await call<{ token: string; account: { email: string } }>(`/account/${kind}`, {
-      body: { email: body.email, password: body.password, name: body.name, referral: body.referral || undefined, device: `Cutroom on ${process.platform}` },
+      body: { email: body.email, password: body.password, name: body.name, referral: body.referral || undefined, device: `Taraash on ${process.platform}` },
     });
     const models = await fetchModels().catch(() => []);
-    // with no other AI set up (in Settings or the environment), Cutroom AI runs the Director right away
+    // with no other AI set up (in Settings or the environment), Taraash AI runs the Director right away
     const eff = getSettings();
     const hasOther = Boolean(eff.llm.main && eff.llm.main.providerId !== CLOUD_PROVIDER_ID && eff.llm.providers.some((p) => p.id === eff.llm.main!.providerId));
     let s = getSavedSettings();
@@ -148,14 +148,14 @@ cloud.post('/logout', async (c) => {
 cloud.post('/use', async (c) => {
   const body = z.object({ main: z.string().optional(), fast: z.string().optional() }).parse(await c.req.json().catch(() => ({})));
   const s = getSavedSettings();
-  if (!s.cloud.token) return c.json({ error: 'Sign in to Cutroom AI first' }, 400);
+  if (!s.cloud.token) return c.json({ error: 'Sign in to Taraash AI first' }, 400);
   saveSettings(useCloud(s, body.main, body.fast));
   return c.json(await status());
 });
 
 cloud.get('/usage', async (c) => {
   const s = getSavedSettings();
-  if (!s.cloud.token) return c.json({ error: 'Sign in to Cutroom AI first' }, 400);
+  if (!s.cloud.token) return c.json({ error: 'Sign in to Taraash AI first' }, 400);
   try {
     return c.json(await call('/account/usage?limit=40', { token: s.cloud.token }));
   } catch (err) {
@@ -174,7 +174,7 @@ cloud.get('/plans', async (c) => {
 cloud.post('/verify', async (c) => {
   const { code } = z.object({ code: z.string().min(1).max(20) }).parse(await c.req.json());
   const s = getSavedSettings();
-  if (!s.cloud.token) return c.json({ error: 'Sign in to Cutroom AI first' }, 400);
+  if (!s.cloud.token) return c.json({ error: 'Sign in to Taraash AI first' }, 400);
   try {
     await call('/account/verify', { body: { email: s.cloud.email, code } });
     return c.json(await status());
@@ -185,7 +185,7 @@ cloud.post('/verify', async (c) => {
 
 cloud.post('/verify/resend', async (c) => {
   const s = getSavedSettings();
-  if (!s.cloud.token) return c.json({ error: 'Sign in to Cutroom AI first' }, 400);
+  if (!s.cloud.token) return c.json({ error: 'Sign in to Taraash AI first' }, 400);
   try {
     return c.json(await call('/account/verify/resend', { method: 'POST', body: {}, token: s.cloud.token }));
   } catch (err) {

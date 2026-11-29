@@ -64,7 +64,7 @@ const cornerOf = ([r, g, b]) => (r > 200 && g > 200 && b > 200 ? 'white' : r > 1
   await shot('02-cut');
 
   // 5) live switching: press 2 at 6 s to cut to the left camera from there
-  await page.evaluate(() => window.cutroom.seek(6));
+  await page.evaluate(() => window.taraash.seek(6));
   await page.keyboard.press('2');
   await page.waitForTimeout(600);
   p = await getProject(pid);
@@ -80,7 +80,7 @@ const cornerOf = ([r, g, b]) => (r > 200 && g > 200 && b > 200 ? 'white' : r > 1
   const switched = cuts().find((c) => c.id === last.id);
   check(switched.assetId === ids['mc-wide.mp4'] && near(switched.trimStart, switched.start, 0.02), 'the clip menu switches a cut, keeping the moment');
   await page.locator(`[data-clip-id="${last.id}"]`).click();
-  await page.evaluate(() => window.cutroom.store.getState().setRightTab('inspector'));
+  await page.evaluate(() => window.taraash.store.getState().setRightTab('inspector'));
   // camera 3 stopped at 11.5 s, so it cannot take this cut (8–12 s): the app says so
   await page.getByRole('button', { name: 'Camera 3', exact: true }).click();
   await page.locator('[data-sonner-toast]').filter({ hasText: 'Camera 3 was not recording during this part' }).first().waitFor({ timeout: 10000 });

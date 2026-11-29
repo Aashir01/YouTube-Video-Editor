@@ -4,7 +4,7 @@ import { useStudio } from '../lib/store';
 import { cn } from '../lib/utils';
 import { Tip } from './ui';
 
-/** Cutroom AI credits in the top bar (or a way to get some when no AI is set up). */
+/** Taraash AI credits in the top bar (or a way to get some when no AI is set up). */
 export const CreditMeter: React.FC = () => {
   const cloud = useStudio((s) => s.cloud);
   const system = useStudio((s) => s.system);
@@ -21,8 +21,8 @@ export const CreditMeter: React.FC = () => {
   const total = a?.credits.total ?? 0;
   const low = a ? total < Math.max(30, a.monthlyAllowance * 0.15) : false;
   const label = a
-    ? `Cutroom AI · ${a.planName} plan · ${total.toLocaleString('en-US')} credits left${a.plan === 'free' ? '' : ` · renews ${new Date(a.renewsAt).toLocaleDateString()}`}`
-    : (cloud.error ?? 'Cutroom AI is offline');
+    ? `Taraash AI · ${a.planName} plan · ${total.toLocaleString('en-US')} credits left${a.plan === 'free' ? '' : ` · renews ${new Date(a.renewsAt).toLocaleDateString()}`}`
+    : (cloud.error ?? 'Taraash AI is offline');
   return (
     <Tip label={label}>
       <button
