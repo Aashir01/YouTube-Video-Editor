@@ -196,6 +196,14 @@ There is no registered business yet, so payments start manual:
 
 **Without a key:** reset emails are printed to the Cloud's log (`journalctl -u cutroom-cloud`). You can still hand a link over by hand in an emergency.
 
+## When OpenRouter refuses
+
+Sometimes the problem is on Cutroom's side: the OpenRouter account is out of credit (402), or the key is wrong (401). Then people get a plain message, "Cutroom AI is temporarily unavailable… your credits are safe", never OpenRouter's own advice to top up *its* account. Nothing is charged.
+
+The Cloud log gets an `ALERT` line. With `ALERT_EMAIL` set, and Resend set up, you also get an email, at most once an hour for each kind of problem.
+
+Watch the OpenRouter balance, and turn on its low-balance email and auto top-up in OpenRouter's settings.
+
 ## Security
 
 - **Passwords:** hashed with scrypt.

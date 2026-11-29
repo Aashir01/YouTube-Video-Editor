@@ -24,6 +24,7 @@
  *   PUBLIC_WEB_URL             the website (password reset links go there), e.g. https://cutroom.example.com
  *   RESEND_API_KEY             send email with Resend (password resets)
  *   MAIL_FROM                  the sender, e.g. "Cutroom <no-reply@example.com>" (a domain verified in Resend)
+ *   ALERT_EMAIL                where to send problems on our side (OpenRouter out of credit, a bad key)
  *   MAIL_LOG_FILE              write emails to this file instead (tests, or before email is set up)
  *   CONTACT_URL                where to ask for a manual top-up (WhatsApp, email) until checkout links exist
  */
@@ -69,6 +70,7 @@ export interface CloudConfig {
   resendApiKey: string;
   mailFrom: string;
   mailLogFile: string;
+  alertEmail: string;
 }
 
 export const loadCloudConfig = (env: NodeJS.ProcessEnv = process.env): CloudConfig => ({
@@ -104,4 +106,5 @@ export const loadCloudConfig = (env: NodeJS.ProcessEnv = process.env): CloudConf
   resendApiKey: env.RESEND_API_KEY || '',
   mailFrom: env.MAIL_FROM || 'Cutroom <onboarding@resend.dev>',
   mailLogFile: env.MAIL_LOG_FILE || '',
+  alertEmail: env.ALERT_EMAIL || '',
 });

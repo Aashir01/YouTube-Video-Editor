@@ -3,7 +3,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { Studios } from './apps';
+import { shareTree, type Studios } from './apps';
 import { applyHostedAccount } from '../shared/hosted-seed';
 import { loadHubConfig } from './config';
 import { createHub } from './server';
@@ -29,6 +29,20 @@ describe('sessions', () => {
     const old = s.create({ userId: 'u_2', email: 'b@example.com', token: 'crk_b' });
     now += 31 * 86_400_000;
     expect(s.get(old)).toBeNull();
+  });
+});
+
+describe('shared cache', () => {
+  it("opens what the hub put there earlier to the studios' group", () => {
+    const dir = path.join(tmp, 'shared');
+    fs.mkdirSync(path.join(dir, 'models', 'onnx-community'), { recursive: true });
+    fs.writeFileSync(path.join(dir, 'models', 'onnx-community', 'model.onnx'), 'x', { mode: 0o644 });
+    fs.chmodSync(path.join(dir, 'models'), 0o755);
+    shareTree(dir, process.getuid!(), process.getgid!());
+    const mode = (p: string) => fs.statSync(path.join(dir, p)).mode & 0o7777;
+    expect(mode('models').toString(8)).toBe('2770');
+    expect(mode('models/onnx-community').toString(8)).toBe('2770');
+    expect(mode('models/onnx-community/model.onnx').toString(8)).toBe('660');
   });
 });
 
