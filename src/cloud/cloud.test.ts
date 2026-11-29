@@ -220,6 +220,24 @@ describe('gateway', () => {
     expect(res.headers.get('x-cutroom-credits')).toBe('349');
   });
 
+  it("hides the upstream's own advice when its account is out of credit, and alerts the operator once", async () => {
+    const ledger = new Ledger(':memory:', cfg);
+    const mails: { to: string; subject: string }[] = [];
+    const broke = (async () => new Response(JSON.stringify({ error: { message: 'This request requires more credits. To increase, visit https://openrouter.ai/settings/credits and upgrade to a paid account' } }), { status: 402 })) as typeof fetch;
+    const app = createCloudApp({ cfg: { ...cfg, alertEmail: 'ops@example.com' }, ledger, catalog: DEFAULT_MODELS, fetch: broke, mail: async (m) => void mails.push(m) });
+    const { token } = ledger.signup({ email: 'u@example.com', password: 'longenough' });
+    const ask = () => app.request('/v1/chat/completions', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ model: 'auto', messages: [{ role: 'user', content: 'Hi' }] }) });
+    const r = await ask();
+    expect(r.status).toBe(503);
+    const msg = ((await r.json()) as { error: { message: string } }).error.message;
+    expect(msg).toMatch(/Cutroom AI is temporarily unavailable/);
+    expect(msg).not.toMatch(/openrouter|upgrade/i);
+    await ask();
+    await new Promise((res) => setTimeout(res, 10));
+    expect(mails.map((m) => m.subject)).toEqual(['Cutroom Cloud: upstream-402']);
+    expect(ledger.account(ledger.idByEmail('u@example.com')).credits.total).toBe(350);
+  });
+
   it('refuses without a token, unknown models, Pro models on the free plan and empty balances', async () => {
     const { call, ledger } = setup({ cost: 0.001 });
     const msg = { messages: [{ role: 'user', content: 'Hi' }] };

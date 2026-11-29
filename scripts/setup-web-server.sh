@@ -78,6 +78,11 @@ if [ -f "$APP_DIR/.env.cloud" ] && ! grep -q '^PUBLIC_WEB_URL=.' "$APP_DIR/.env.
   sed -i '/^PUBLIC_WEB_URL=/d' "$APP_DIR/.env.cloud" && echo "PUBLIC_WEB_URL=https://$WEB_DOMAIN" >> "$APP_DIR/.env.cloud"
 fi
 
+echo "== Local AI models (transcription and voices), downloaded once for every studio"
+mkdir -p "$WEB_DATA/shared-cache/models"
+chown cutroom:cutroom "$WEB_DATA/shared-cache" "$WEB_DATA/shared-cache/models"
+sudo -u cutroom sh -c "umask 007; cd '$APP_DIR' && node --no-warnings scripts/preload-models.mjs '$WEB_DATA/shared-cache/models'" || echo "(models will download on first use)"
+
 echo "== 5/7 Keep it running (systemd), memory capped below the server's"
 MEM_MB=$(awk '/MemTotal/ {print int($2/1024*0.85)}' /proc/meminfo)
 cat > /etc/systemd/system/cutroom-web.service <<EOF

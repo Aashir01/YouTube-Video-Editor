@@ -624,6 +624,21 @@ const YouTubeSection: React.FC<{ s: Settings; set: (s: Settings) => void; save: 
     setWaiting(true);
   };
   const yt = s.youtube;
+  const hosted = useStudio((st) => Boolean(st.system?.hosted));
+  // on the website without Cutroom's Google sign-in, people can't make one of their own: say so
+  if (hosted && status && !status.builtIn && !yt.clientId)
+    return (
+      <div className="flex flex-col gap-5">
+        <H title="YouTube">Uploading to your channel straight from the website is coming soon.</H>
+        <Card className="text-xs leading-relaxed text-muted">
+          Until then: render your video in <b>Export</b>, download it, and upload it in{' '}
+          <a className="text-accent-2 hover:underline" href="https://studio.youtube.com" target="_blank" rel="noreferrer">
+            YouTube Studio
+          </a>
+          . The title, description, chapters and tags Cutroom writes are in Export → YouTube, ready to copy.
+        </Card>
+      </div>
+    );
   // the website signs people in to YouTube with Cutroom's own Google app: one click
   if (status?.builtIn && !yt.clientId)
     return (

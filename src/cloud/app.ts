@@ -60,6 +60,15 @@ const same = (a: string, b: string) => {
 export const createCloudApp = (deps: CloudDeps) => {
   const { cfg, ledger, catalog } = deps;
   const mail = deps.mail ?? createMailer(cfg);
+  // the operator hears about problems on our side (at most once an hour each)
+  const alerted = new Map<string, number>();
+  const alert = (kind: string, detail: string) => {
+    if (Date.now() - (alerted.get(kind) ?? 0) < 3_600_000) return;
+    alerted.set(kind, Date.now());
+    console.error(`[cloud] ALERT ${kind}: ${detail}`);
+    if (cfg.alertEmail)
+      void mail({ to: cfg.alertEmail, subject: `Cutroom Cloud: ${kind}`, text: `${detail}\n\nFor a 402, top up the OpenRouter account (openrouter.ai/settings/credits). For a 401, check OPENROUTER_API_KEY in .env.cloud.\n\n— Cutroom Cloud` }).catch(() => undefined);
+  };
   const app = new Hono<Env>();
   const failedLogins = new Map<string, { n: number; until: number }>();
 
@@ -174,7 +183,7 @@ export const createCloudApp = (deps: CloudDeps) => {
     } catch {
       return openaiError(400, 'bad_request', 'The body must be JSON');
     }
-    return handleChat({ cfg, ledger, catalog, fetch: deps.fetch ?? fetch }, c.get('userId'), body, c.req.raw.signal);
+    return handleChat({ cfg, ledger, catalog, fetch: deps.fetch ?? fetch, alert }, c.get('userId'), body, c.req.raw.signal);
   });
 
   // -- admin ------------------------------------------------------------------

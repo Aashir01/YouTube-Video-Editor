@@ -12,7 +12,22 @@ export interface GatewayDeps {
   ledger: Ledger;
   catalog: CloudModel[];
   fetch: typeof fetch;
+  /** tell the operator about a problem on our side (the upstream account, its key) */
+  alert?: (kind: string, detail: string) => void;
 }
+
+/**
+ * What a person sees when the upstream refuses: never the upstream's own advice (OpenRouter tells
+ * them to top up *its* account). Problems with Cutroom's account or key are ours to fix.
+ */
+export const upstreamProblem = (status: number, detail: string, model: CloudModel): { status: number; code: string; message: string; ours: boolean } => {
+  if (status === 402) return { status: 503, code: 'service_unavailable', message: 'Cutroom AI is temporarily unavailable. Please try again in a few minutes; your credits are safe.', ours: true };
+  if (status === 401 || status === 403) return { status: 503, code: 'service_unavailable', message: 'Cutroom AI is temporarily unavailable. Please try again later; your credits are safe.', ours: true };
+  if (status === 429) return { status: 429, code: 'busy', message: `${model.name} is busy right now; try again in a moment, or pick another model in Settings → Cutroom AI.`, ours: false };
+  if (status === 404) return { status: 404, code: 'model_unavailable', message: `${model.name} is not available right now; pick another model in Settings → Cutroom AI.`, ours: true };
+  if (status >= 500) return { status: 502, code: 'upstream_error', message: `${model.name} had a problem answering; try again, or pick another model.`, ours: false };
+  return { status, code: 'bad_request', message: `${model.name} could not take this request: ${detail.slice(0, 300)}`, ours: false };
+};
 
 interface Usage {
   prompt_tokens?: number;
@@ -126,7 +141,16 @@ export const handleChat = async (deps: GatewayDeps, userId: string, body: Record
     settled = true;
     running.set(userId, Math.max(0, (running.get(userId) ?? 1) - 1));
     const text = await upstream.text().catch(() => '');
-    return new Response(text || JSON.stringify({ error: { message: `Upstream error ${upstream.status}` } }), { status: upstream.status, headers: { 'Content-Type': upstream.headers.get('content-type') ?? 'application/json' } });
+    let detail = text;
+    try {
+      detail = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? text;
+    } catch {
+      /* not JSON */
+    }
+    const p = upstreamProblem(upstream.status, detail, model);
+    console.error(`[cloud] upstream ${upstream.status} for ${model.id}: ${detail.slice(0, 300)}`);
+    if (p.ours) deps.alert?.(`upstream-${upstream.status}`, `OpenRouter answered ${upstream.status} for ${model.id}: ${detail.slice(0, 500)}`);
+    return openaiError(p.status, p.code, p.message);
   }
 
   if (!stream) {

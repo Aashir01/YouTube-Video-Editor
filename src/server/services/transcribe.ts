@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { modelCacheDir } from './models';
 import { importOptional, type TransformersModule } from '../optional';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -186,7 +187,7 @@ const getLocalPipe = (model: string, onProgress?: (p: number) => void): Promise<
   if (!p) {
     p = (async () => {
       const tf = await importOptional<TransformersModule>('@huggingface/transformers');
-      tf.env.cacheDir = path.join(SHARED_CACHE_DIR, 'models');
+      tf.env.cacheDir = modelCacheDir(model);
       const pipe = await tf.pipeline('automatic-speech-recognition', model, {
         dtype: 'q8',
         progress_callback: (e: { status?: string; progress?: number }) => {

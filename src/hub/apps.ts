@@ -28,6 +28,23 @@ export interface Studio {
 
 export class StudioFullError extends Error {}
 
+/**
+ * Open what the hub owns in a folder to a group: folders 2770 (new entries keep the group), files
+ * readable and writable by the group. What studios made is left alone (it has the group already).
+ */
+export const shareTree = (p: string, owner: number, gid: number) => {
+  const st = fs.lstatSync(p);
+  if (st.isSymbolicLink() || st.uid !== owner) return;
+  if (st.isDirectory()) {
+    fs.chownSync(p, owner, gid);
+    fs.chmodSync(p, 0o2770);
+    for (const e of fs.readdirSync(p)) shareTree(path.join(p, e), owner, gid);
+  } else {
+    fs.chownSync(p, owner, gid);
+    fs.chmodSync(p, (st.mode & 0o700) | ((st.mode & 0o700) >> 3) | 0o060);
+  }
+};
+
 /** Hand a folder the hub owns, and everything in it, to another user (deepest first). */
 const chownTree = (p: string, uid: number, gid: number) => {
   const st = fs.lstatSync(p);
@@ -57,6 +74,7 @@ export class Studios {
   readonly running = new Map<string, Studio>();
   private starting = new Map<string, Promise<Studio>>();
   private timer: NodeJS.Timeout | null = null;
+  private sharedReady = false;
 
   constructor(
     private readonly cfg: HubConfig,
@@ -79,10 +97,11 @@ export class Studios {
     if (mine(this.cfg.data)) fs.chmodSync(this.cfg.data, 0o711);
     if (mine(users)) fs.chmodSync(users, 0o711);
     if (mine(logs)) fs.chmodSync(logs, 0o700);
-    // the render bundle and AI models: shared by the studios' group, new files keep the group
-    if (mine(shared)) {
-      fs.chownSync(shared, process.getuid!(), this.cfg.studioGid);
-      fs.chmodSync(shared, 0o2770);
+    // the render bundle and AI models: shared by the studios' group, new files keep the group.
+    // Once per start, also what the hub put there before (e.g. before isolation was turned on).
+    if (mine(shared) && !this.sharedReady) {
+      shareTree(shared, process.getuid!(), this.cfg.studioGid);
+      this.sharedReady = true;
     }
   }
 
