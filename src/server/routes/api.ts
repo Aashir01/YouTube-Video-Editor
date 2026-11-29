@@ -19,7 +19,9 @@ import { libraryFile, listLibrary } from '../media/sfx';
 import { cancelRender, renderFrames, renderThumbnail, rendersRunning, startRender, RENDER_PRESETS, type RenderPreset } from '../render/render';
 import { resolveBrowserExecutable } from '../render/browser';
 import { localWhisperAvailable, pickTranscriptionEngine } from '../services/transcribe';
-import { listModels, testModel } from '../ai/llm';
+import { testModel } from '../ai/llm';
+import { listModelsDetailed } from '../ai/model-catalog';
+import { generateImage, imageEngine } from '../services/images';
 import { listVoices, pickTtsEngine } from '../services/tts';
 import { mcpManager } from '../mcp/client';
 import { createShort } from '../shorts';
@@ -95,7 +97,12 @@ api.get('/system', async (c) => {
 // Settings
 // ---------------------------------------------------------------------------
 
-api.get('/settings', (c) => c.json({ saved: maskedSettings(getSavedSettings()), effective: maskedSettings(getSettings()) }));
+const settingsReply = () => {
+  const eff = getSettings();
+  return { saved: maskedSettings(getSavedSettings()), effective: maskedSettings(eff), imageEngine: imageEngine(eff)?.label ?? null };
+};
+
+api.get('/settings', (c) => c.json(settingsReply()));
 
 api.put('/settings', async (c) => {
   const body = (await c.req.json()) as Partial<Settings>;
@@ -104,9 +111,9 @@ api.put('/settings', async (c) => {
     delete body.mcpServers;
     if (body.render) body.render = { ...body.render, browserExecutable: '' };
   }
-  const next = saveSettings(mergeSettingsUpdate(getSavedSettings(), body));
+  saveSettings(mergeSettingsUpdate(getSavedSettings(), body));
   if (body.mcpServers) void mcpManager.sync();
-  return c.json({ saved: maskedSettings(next), effective: maskedSettings(getSettings()) });
+  return c.json(settingsReply());
 });
 
 const resolveProvider = (body: { providerId?: string; provider?: unknown }) => {
@@ -122,9 +129,27 @@ const resolveProvider = (body: { providerId?: string; provider?: unknown }) => {
   return p;
 };
 
+/** What a provider's key can use: chat models (the Director) and image models (AI images). */
 api.post('/settings/models', async (c) => {
   const body = await c.req.json();
-  return c.json({ models: await listModels(resolveProvider(body)) });
+  const { chat, image } = await listModelsDetailed(resolveProvider(body));
+  return c.json({ models: chat, imageModels: image });
+});
+
+/** Make one small image with a provider's image model, to check it works (costs a little). */
+api.post('/settings/test-image', async (c) => {
+  const body = (await c.req.json()) as { providerId?: string; provider?: unknown; model: string };
+  const provider = resolveProvider(body);
+  const started = Date.now();
+  try {
+    const img = await generateImage('A red apple on a wooden table, soft daylight, photo', '1:1', getSettings(), { provider, model: body.model, label: `${provider.name} · ${body.model}` });
+    const data = await fsp.readFile(img.file);
+    await fsp.rm(img.file, { force: true });
+    const mime = img.file.endsWith('.jpg') ? 'image/jpeg' : img.file.endsWith('.webp') ? 'image/webp' : 'image/png';
+    return c.json({ ok: true, latencyMs: Date.now() - started, image: `data:${mime};base64,${data.toString('base64')}` });
+  } catch (err) {
+    return c.json({ ok: false, latencyMs: Date.now() - started, error: (err as Error).message.slice(0, 500) });
+  }
 });
 
 api.post('/settings/test-llm', async (c) => {

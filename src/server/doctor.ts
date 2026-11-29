@@ -58,7 +58,7 @@ export const runDoctor = async (): Promise<number> => {
   console.log(`  ℹ️  Local Whisper package: ${(await localWhisperAvailable()) ? 'installed' : 'not installed'}; Kokoro: ${(await kokoroAvailable()) ? 'installed' : 'not installed'}`);
   s.keys.pexels || s.keys.pixabay ? ok(`Stock media: ${[s.keys.pexels && 'Pexels', s.keys.pixabay && 'Pixabay'].filter(Boolean).join(', ')}`) : warn('No stock video key (free keys: https://www.pexels.com/api/ and https://pixabay.com/api/docs/)');
   const img = imageEngine(s);
-  img ? ok(`AI images: ${img}`) : warn('AI images disabled (needs an OpenAI or Gemini key)');
+  img ? ok(`AI images: ${img.label}`) : warn('AI images disabled (choose an image provider in Settings → Media: Nebius, OpenRouter, OpenAI, Gemini…)');
   s.keys.tavily || s.keys.brave ? ok(`Web search: ${s.keys.tavily ? 'Tavily' : 'Brave'}`) : warn('Web search uses the basic DuckDuckGo fallback (a free Tavily key gives better research)');
   console.log(failures ? `\n${failures} problem(s) found.\n` : '\nAll essentials are ready. Run `npm start`.\n');
   return failures ? 1 : 0;

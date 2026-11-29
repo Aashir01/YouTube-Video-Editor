@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import OpenAI from 'openai';
 import { GoogleGenAI, type Content, type Part } from '@google/genai';
 import { getSettings, type ModelRef, type ProviderConfig } from '../config';
+import { listModelsDetailed } from './model-catalog';
 
 /**
  * Provider-neutral chat layer used by the agent. One message format, three
@@ -547,33 +548,8 @@ export class NoModelConfiguredError extends Error {
   }
 }
 
-export const listModels = async (provider: ProviderConfig): Promise<string[]> => {
-  try {
-    if (provider.type === 'anthropic') {
-      const client = new Anthropic({ apiKey: provider.apiKey || undefined, baseURL: provider.baseUrl || undefined });
-      const out: string[] = [];
-      for await (const m of client.models.list()) out.push(m.id);
-      return out;
-    }
-    if (provider.type === 'gemini') {
-      const ai = new GoogleGenAI({ apiKey: provider.apiKey, ...(provider.baseUrl ? { httpOptions: { baseUrl: provider.baseUrl } } : {}) });
-      const out: string[] = [];
-      const pager = await ai.models.list({ config: { pageSize: 200 } });
-      for await (const m of pager) {
-        const actions = (m as { supportedActions?: string[] }).supportedActions ?? [];
-        if (m.name && (actions.length === 0 || actions.includes('generateContent'))) out.push(m.name.replace(/^models\//, ''));
-      }
-      return out.filter((n) => !/embedding|aqa|imagen|veo|tts/i.test(n));
-    }
-    const client = new OpenAI({ apiKey: provider.apiKey || 'not-needed', baseURL: provider.baseUrl || 'https://api.openai.com/v1', defaultHeaders: provider.headers });
-    const list = await client.models.list();
-    const ids: string[] = [];
-    for await (const m of list) ids.push(m.id);
-    return ids.sort();
-  } catch (err) {
-    throw new Error(`Could not list models: ${(err as Error).message}`);
-  }
-};
+/** The chat models a key can use (image models are in listModelsDetailed). */
+export const listModels = async (provider: ProviderConfig): Promise<string[]> => (await listModelsDetailed(provider)).chat;
 
 export const testModel = async (provider: ProviderConfig, model: string) => {
   const started = Date.now();

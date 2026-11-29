@@ -76,7 +76,7 @@ export const capabilitiesBlock = async (s: Settings): Promise<string> => {
   return [
     `Transcription: ${stt ? stt.label : 'NOT AVAILABLE (captions/auto_cut by transcript need it; silence-based cutting still works)'}`,
     `Voiceover: ${tts ? tts.label : 'NOT AVAILABLE'}`,
-    `AI images: ${img ?? 'not available'}; AI music/SFX: ${s.keys.elevenlabs ? 'ElevenLabs' : 'not available (use add_library_sound)'}`,
+    `AI images: ${img ? img.label : 'not available'}; AI music/SFX: ${s.keys.elevenlabs ? 'ElevenLabs' : 'not available (use add_library_sound)'}`,
     `Stock media: ${stock}; Web search: ${search}`,
     `YouTube upload: ${yt.connected ? `connected${yt.channelTitle ? ` (${yt.channelTitle})` : ''}` : 'not connected'}`,
     `Autonomy: ${s.agent.autonomy === 'auto' ? 'full auto (no approval prompts except publishing)' : 'confirm costly actions'}`,

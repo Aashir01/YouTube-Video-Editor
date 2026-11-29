@@ -8,15 +8,16 @@ import { cn, copyText, errorText } from '../../lib/utils';
 import { YouTubeIcon } from '../icons';
 import { Badge, Field, NumberField, SelectField, Spinner, Switch } from '../ui';
 import { CloudSection } from './CloudSection';
+import { ModelSelect, useModelLists, type ModelLists } from './ModelSelect';
 
 // The settings document as the server returns it (keys masked as "••••abcd").
-type Provider = { id: string; type: 'openai-compatible' | 'gemini' | 'anthropic'; name: string; baseUrl?: string; apiKey: string; models: string[] };
+type Provider = { id: string; type: 'openai-compatible' | 'gemini' | 'anthropic'; name: string; baseUrl?: string; apiKey: string; models: string[]; imageModels?: string[] };
 type ModelRef = { providerId: string; model: string };
 interface Settings {
   llm: { providers: Provider[]; main?: ModelRef; fast?: ModelRef; effort?: string; maxOutputTokens: number; temperature?: number; claudeFallbacks: boolean };
   speech: Record<string, string | boolean>;
   keys: Record<string, string | undefined>;
-  images: { engine: string; openaiModel: string; geminiModel: string };
+  images: { engine: string; providerId?: string; model?: string; openaiModel: string; geminiModel: string };
   render: { quality: string; concurrency?: number; browserExecutable: string; proxies?: string };
   agent: { autonomy: string; maxSteps: number; visualQa: boolean };
   mcpServers: Record<string, unknown>;
@@ -33,6 +34,7 @@ const PRESETS: { key: string; label: string; hint: string; provider: Omit<Provid
   { key: 'deepseek', label: 'DeepSeek', hint: 'DeepSeek V3 / R1', provider: { type: 'openai-compatible', name: 'DeepSeek', baseUrl: 'https://api.deepseek.com/v1', models: ['deepseek-chat', 'deepseek-reasoner'] }, keyUrl: 'https://platform.deepseek.com/api_keys' },
   { key: 'mistral', label: 'Mistral', hint: 'Mistral Large', provider: { type: 'openai-compatible', name: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', models: ['mistral-large-latest', 'mistral-medium-latest'] }, keyUrl: 'https://console.mistral.ai/api-keys' },
   { key: 'xai', label: 'xAI Grok', hint: 'Grok models', provider: { type: 'openai-compatible', name: 'xAI', baseUrl: 'https://api.x.ai/v1', models: ['grok-4', 'grok-4-fast'] }, keyUrl: 'https://console.x.ai' },
+  { key: 'nebius', label: 'Nebius', hint: 'Open models and FLUX images', provider: { type: 'openai-compatible', name: 'Nebius', baseUrl: 'https://api.tokenfactory.nebius.com/v1', models: [] } },
   { key: 'together', label: 'Together AI', hint: 'Open models', provider: { type: 'openai-compatible', name: 'Together AI', baseUrl: 'https://api.together.xyz/v1', models: [] }, keyUrl: 'https://api.together.ai/settings/api-keys' },
   { key: 'ollama', label: 'Ollama (local)', hint: 'Free, runs on your machine', provider: { type: 'openai-compatible', name: 'Ollama', baseUrl: 'http://localhost:11434/v1', models: [] }, noKey: true },
   { key: 'lmstudio', label: 'LM Studio (local)', hint: 'Free, runs on your machine', provider: { type: 'openai-compatible', name: 'LM Studio', baseUrl: 'http://localhost:1234/v1', models: [] }, noKey: true },
@@ -78,7 +80,11 @@ const H: React.FC<{ title: string; children?: React.ReactNode }> = ({ title, chi
   </div>
 );
 
-const Card: React.FC<{ children: React.ReactNode; className?: string }> = ({ children, className }) => <div className={cn('rounded-xl border border-line bg-panel-2 p-4', className)}>{children}</div>;
+const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ children, className, ...rest }) => (
+  <div className={cn('rounded-xl border border-line bg-panel-2 p-4', className)} {...rest}>
+    {children}
+  </div>
+);
 
 // ---------------------------------------------------------------------------
 // AI models
@@ -94,11 +100,11 @@ const ProviderCard: React.FC<{ p: Provider; readOnly?: boolean; onChange: (p: Pr
   const fetchModels = async () => {
     setFetching(true);
     try {
-      const { models } = await api.models(p);
-      if (!models.length) toast.info('The provider returned no models; type model names manually.');
+      const { models, imageModels = [] } = await api.models(p);
+      if (!models.length && !imageModels.length) toast.info('The provider returned no models; type model names manually.');
       else {
-        onChange({ ...p, models: [...new Set([...p.models, ...models])].slice(0, 400) });
-        toast.success(`Found ${models.length} models`);
+        onChange({ ...p, models: models.length ? models.slice(0, 600) : p.models, imageModels: imageModels.slice(0, 200) });
+        toast.success(`This key can use ${models.length} chat model${models.length === 1 ? '' : 's'}${imageModels.length ? ` and ${imageModels.length} image model${imageModels.length === 1 ? '' : 's'}` : ''}`);
       }
     } catch (err) {
       toast.error(errorText(err));
@@ -161,7 +167,7 @@ const ProviderCard: React.FC<{ p: Provider; readOnly?: boolean; onChange: (p: Pr
         >
           <KeyInput value={p.apiKey} onChange={(v) => onChange({ ...p, apiKey: v })} />
         </Field>
-        <Field label="Models" hint="Comma separated. Fetch the list from the provider, or type names.">
+        <Field label="Models" hint="Comma separated. Fetch asks the provider which models this key can use (chat and image models).">
           <div className="flex gap-2">
             <input className="field font-mono text-xs" value={p.models.join(', ')} onChange={(e) => onChange({ ...p, models: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
             <button className="btn btn-sm shrink-0" onClick={() => void fetchModels()} disabled={fetching}>
@@ -169,6 +175,11 @@ const ProviderCard: React.FC<{ p: Provider; readOnly?: boolean; onChange: (p: Pr
             </button>
           </div>
         </Field>
+        {Boolean(p.imageModels?.length) && (
+          <div className="text-[11px] text-dim" data-testid="image-models">
+            <span className="font-semibold text-muted">Image models ({p.imageModels!.length}):</span> <span className="font-mono">{p.imageModels!.slice(0, 8).join(', ')}{p.imageModels!.length > 8 ? ', …' : ''}</span> · choose one in Settings → Media
+          </div>
+        )}
       </div>
       <div className="mt-3 flex items-center gap-2 border-t border-line pt-3">
         <input className="field max-w-56 py-1 font-mono text-xs" list={`models-${p.id}`} value={testModel} onChange={(e) => setTestModel(e.target.value)} placeholder="model to test" />
@@ -191,8 +202,10 @@ const ProviderCard: React.FC<{ p: Provider; readOnly?: boolean; onChange: (p: Pr
   );
 };
 
-const ModelPicker: React.FC<{ label: string; hint: string; value: ModelRef | undefined; providers: Provider[]; onChange: (v: ModelRef | undefined) => void }> = ({ label, hint, value, providers, onChange }) => {
+const ModelPicker: React.FC<{ label: string; hint: string; value: ModelRef | undefined; providers: Provider[]; onChange: (v: ModelRef | undefined) => void; onModels?: (providerId: string, lists: ModelLists) => void }> = ({ label, hint, value, providers, onChange, onModels }) => {
   const prov = providers.find((p) => p.id === value?.providerId);
+  const { lists, loading, error, load } = useModelLists(prov, (l) => prov && onModels?.(prov.id, l));
+  const options = lists?.chat ?? prov?.models ?? [];
   return (
     <Field label={label} hint={hint}>
       <div className="grid grid-cols-[1fr_1.4fr] gap-2">
@@ -205,12 +218,18 @@ const ModelPicker: React.FC<{ label: string; hint: string; value: ModelRef | und
             onChange(p ? { providerId: id, model: p.models[0] ?? '' } : undefined);
           }}
         />
-        <input className="field font-mono text-xs" list={`pick-${label}`} value={value?.model ?? ''} disabled={!value} placeholder="model id" onChange={(e) => value && onChange({ ...value, model: e.target.value })} />
-        <datalist id={`pick-${label}`}>
-          {(prov?.models ?? []).map((m) => (
-            <option key={m} value={m} />
-          ))}
-        </datalist>
+        <ModelSelect
+          label={label}
+          value={value?.model ?? ''}
+          disabled={!value}
+          options={options}
+          loading={loading}
+          error={error}
+          source={prov?.name}
+          onOpen={() => !lists && !loading && load()}
+          onRefresh={() => load(true)}
+          onChange={(m) => value && onChange({ ...value, model: m })}
+        />
       </div>
     </Field>
   );
@@ -221,6 +240,13 @@ const ModelsSection: React.FC<{ s: Settings; eff: Settings; set: (s: Settings) =
   const envProviders = eff.llm.providers.filter((p) => (p.id.startsWith('env-') || p.id === 'taraash') && !s.llm.providers.some((x) => x.id === p.id));
   const all = [...s.llm.providers, ...envProviders];
   const setLlm = (patch: Partial<Settings['llm']>) => set({ ...s, llm: { ...s.llm, ...patch } });
+  // remember what a provider's key can use (only for providers saved here; environment ones are read-only)
+  const onModels = (providerId: string, l: ModelLists) => {
+    const p = s.llm.providers.find((x) => x.id === providerId);
+    if (!p || (!l.chat.length && !l.image.length)) return;
+    if (JSON.stringify([p.models, p.imageModels ?? []]) === JSON.stringify([l.chat, l.image])) return;
+    setLlm({ providers: s.llm.providers.map((x) => (x.id === providerId ? { ...x, models: l.chat.length ? l.chat : x.models, imageModels: l.image } : x)) });
+  };
   const add = (key: string) => {
     const preset = PRESETS.find((p) => p.key === key)!;
     const id = `${key}-${Math.random().toString(36).slice(2, 7)}`;
@@ -249,8 +275,8 @@ const ModelsSection: React.FC<{ s: Settings; eff: Settings; set: (s: Settings) =
         </button>
       )}
       <Card className="grid gap-4">
-        <ModelPicker label="Main model" hint="Runs the Director: planning, editing, writing. Use the strongest model you have." value={s.llm.main ?? eff.llm.main} providers={all} onChange={(v) => setLlm({ main: v })} />
-        <ModelPicker label="Fast model" hint="Cheap, quick helper for summaries and small tasks." value={s.llm.fast ?? eff.llm.fast} providers={all} onChange={(v) => setLlm({ fast: v })} />
+        <ModelPicker label="Main model" hint="Runs the Director: planning, editing, writing. Use the strongest model you have." value={s.llm.main ?? eff.llm.main} providers={all} onChange={(v) => setLlm({ main: v })} onModels={onModels} />
+        <ModelPicker label="Fast model" hint="Cheap, quick helper for summaries and small tasks." value={s.llm.fast ?? eff.llm.fast} providers={all} onChange={(v) => setLlm({ fast: v })} onModels={onModels} />
         <div className="grid grid-cols-3 gap-3">
           <Field label="Reasoning effort">
             <SelectField value={s.llm.effort ?? ''} placeholder="Model default" options={['low', 'medium', 'high', 'xhigh', 'max']} onChange={(v) => setLlm({ effort: v || undefined })} />
@@ -389,7 +415,117 @@ const KEY_ROWS: { key: string; label: string; hint: string; url: string }[] = [
   { key: 'youtube', label: 'YouTube Data API', hint: 'Idea radar (outlier videos in your niche). Free: enable “YouTube Data API v3” in Google Cloud and create an API key. A connected channel works too.', url: 'https://console.cloud.google.com/apis/library/youtube.googleapis.com' },
 ];
 
-const MediaSection: React.FC<{ s: Settings; set: (s: Settings) => void }> = ({ s, set }) => (
+/** AI images: any provider that makes images (Nebius, OpenRouter, Together, OpenAI, Gemini…), and its model. */
+const ImagesCard: React.FC<{ s: Settings; eff: Settings; set: (s: Settings) => void; current: string | null }> = ({ s, eff, set, current }) => {
+  const im = s.images;
+  const setImages = (patch: Partial<Settings['images']>) => set({ ...s, images: { ...im, ...patch } });
+  // saved providers (with unsaved edits) plus the ones from the environment; Taraash AI makes no images
+  const providers = [...s.llm.providers, ...eff.llm.providers.filter((p) => p.id.startsWith('env-') && !s.llm.providers.some((x) => x.id === p.id))].filter((p) => p.id !== 'taraash');
+  const prov = providers.find((p) => p.id === im.providerId);
+  const { lists, loading, error, load } = useModelLists(prov, (l) => {
+    const saved = s.llm.providers.find((x) => x.id === prov?.id);
+    if (saved && l.image.length && JSON.stringify(saved.imageModels ?? []) !== JSON.stringify(l.image))
+      set({ ...s, llm: { ...s.llm, providers: s.llm.providers.map((x) => (x.id === saved.id ? { ...x, imageModels: l.image } : x)) } });
+  });
+  const options = lists?.image ?? prov?.imageModels ?? [];
+  const [test, setTest] = useState<{ ok: boolean; text: string; image?: string } | null>(null);
+  const [testing, setTesting] = useState(false);
+  const model = im.model || options[0] || '';
+  const runTest = async () => {
+    if (!prov) return;
+    setTesting(true);
+    setTest(null);
+    try {
+      const r = await api.testImage(prov, model);
+      setTest(r.ok ? { ok: true, text: `Works (${(r.latencyMs / 1000).toFixed(1)}s)`, image: r.image } : { ok: false, text: r.error ?? 'Failed' });
+    } catch (err) {
+      setTest({ ok: false, text: errorText(err) });
+    } finally {
+      setTesting(false);
+    }
+  };
+  return (
+    <Card className="grid gap-3" data-testid="ai-images">
+      <div className="flex items-center gap-2">
+        <span className="flex-1 text-sm font-semibold">AI images</span>
+        <span className="text-[11px] text-dim" data-testid="image-engine">
+          {current ? (
+            <>
+              Now: <span className="font-mono text-muted">{current}</span>
+            </>
+          ) : (
+            'Off: no image engine yet'
+          )}
+        </span>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <Field label="Engine">
+          <SelectField
+            value={im.engine}
+            onChange={(v) => setImages({ engine: v, ...(v === 'provider' && !im.providerId && providers[0] ? { providerId: providers[0].id } : {}) })}
+            options={[
+              { value: 'auto', label: 'Automatic' },
+              { value: 'provider', label: 'One of my AI providers' },
+              { value: 'openai', label: 'OpenAI key (Media keys)' },
+              { value: 'gemini', label: 'Gemini key (Media keys)' },
+              { value: 'none', label: 'Off' },
+            ]}
+          />
+        </Field>
+        {im.engine === 'provider' || (im.engine === 'auto' && im.providerId) ? (
+          <>
+            <Field label="Provider">
+              <SelectField
+                value={im.providerId ?? ''}
+                placeholder="Choose provider"
+                options={providers.map((p) => ({ value: p.id, label: p.name }))}
+                onChange={(id) => {
+                  setImages({ providerId: id, model: '' });
+                  setTest(null);
+                }}
+              />
+            </Field>
+            <Field label="Image model">
+              <ModelSelect kind="image" label="Image model" value={im.model ?? ''} placeholder={options[0] ?? 'image model id'} disabled={!prov} options={options} loading={loading} error={error} source={prov?.name} onOpen={() => !lists && !loading && load()} onRefresh={() => load(true)} onChange={(m) => setImages({ model: m })} />
+            </Field>
+          </>
+        ) : im.engine === 'openai' ? (
+          <Field label="OpenAI model">
+            <input className="field font-mono text-xs" value={im.openaiModel} onChange={(e) => setImages({ openaiModel: e.target.value })} />
+          </Field>
+        ) : im.engine === 'gemini' ? (
+          <Field label="Gemini model">
+            <input className="field font-mono text-xs" value={im.geminiModel} onChange={(e) => setImages({ geminiModel: e.target.value })} />
+          </Field>
+        ) : null}
+      </div>
+      <p className="text-[11px] leading-relaxed text-dim">
+        {im.engine === 'auto'
+          ? 'Automatic uses your OpenAI or Gemini key if you have one, otherwise a provider that makes images (Nebius, OpenRouter, Together). Pick “One of my AI providers” to choose the provider and model yourself.'
+          : im.engine === 'provider'
+            ? 'The image models are the ones your key can use, as the provider lists them. FLUX schnell is fast and cheap; FLUX dev and SDXL look more polished.'
+            : ''}
+      </p>
+      {prov && (im.engine === 'provider' || im.engine === 'auto') && (
+        <div className="flex items-center gap-3 border-t border-line pt-3">
+          <button className="btn btn-sm" onClick={() => void runTest()} disabled={testing || !model}>
+            {testing ? <Spinner className="size-3.5" /> : <Zap className="size-3.5" />} Test {model ? <span className="font-mono">{model.split('/').pop()}</span> : ''}
+          </button>
+          {test?.image && <img src={test.image} alt="Test image" className="size-14 rounded-md border border-line object-cover" data-testid="image-test-preview" />}
+          {test && (
+            <span className={cn('min-w-0 flex-1 text-[11px]', test.ok ? 'text-ok' : 'text-danger')} title={test.text}>
+              {test.ok ? <CircleCheck className="mr-1 inline size-3.5" /> : <CircleX className="mr-1 inline size-3.5" />}
+              {test.text}
+            </span>
+          )}
+          {!test && <span className="text-[11px] text-dim">Makes one small image (costs a fraction of a cent).</span>}
+        </div>
+      )}
+    </Card>
+  );
+};
+
+const MediaSection: React.FC<{ s: Settings; eff: Settings; set: (s: Settings) => void; imageEngine: string | null }> = ({ s, eff, set, imageEngine }) => (
   <div className="flex flex-col gap-5">
     <H title="Media & search keys">Optional services that make videos richer. Openverse images and DuckDuckGo search work without keys.</H>
     <Card className="grid gap-4">
@@ -410,20 +546,7 @@ const MediaSection: React.FC<{ s: Settings; set: (s: Settings) => void }> = ({ s
         </Field>
       ))}
     </Card>
-    <Card className="grid gap-3">
-      <div className="text-sm font-semibold">AI images</div>
-      <div className="grid grid-cols-3 gap-3">
-        <Field label="Engine">
-          <SelectField value={s.images.engine} onChange={(v) => set({ ...s, images: { ...s.images, engine: v } })} options={['auto', 'openai', 'gemini', 'none']} />
-        </Field>
-        <Field label="OpenAI model">
-          <input className="field font-mono text-xs" value={s.images.openaiModel} onChange={(e) => set({ ...s, images: { ...s.images, openaiModel: e.target.value } })} />
-        </Field>
-        <Field label="Gemini model">
-          <input className="field font-mono text-xs" value={s.images.geminiModel} onChange={(e) => set({ ...s, images: { ...s.images, geminiModel: e.target.value } })} />
-        </Field>
-      </div>
-    </Card>
+    <ImagesCard s={s} eff={eff} set={set} current={imageEngine} />
   </div>
 );
 
@@ -733,6 +856,7 @@ export const SettingsDialog: React.FC = () => {
   const hosted = useStudio((s) => Boolean(s.system?.hosted));
   const [saved, setSaved] = useState<Settings | null>(null);
   const [effective, setEffective] = useState<Settings | null>(null);
+  const [imageEngine, setImageEngine] = useState<string | null>(null);
   const [draft, setDraft] = useState<Settings | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -743,6 +867,7 @@ export const SettingsDialog: React.FC = () => {
       .then((r) => {
         setSaved(r.saved);
         setEffective(r.effective);
+        setImageEngine(r.imageEngine ?? null);
         setDraft(structuredClone(r.saved));
       })
       .catch((err) => toast.error(errorText(err)));
@@ -758,6 +883,7 @@ export const SettingsDialog: React.FC = () => {
       .then((r) => {
         setSaved(r.saved);
         setEffective(r.effective);
+        setImageEngine(r.imageEngine ?? null);
         const own = (p: { id: string }) => p.id === 'gemini-free';
         setDraft((d) => (d ? { ...d, llm: { ...d.llm, providers: [...d.llm.providers.filter((p) => !own(p)), ...r.saved.llm.providers.filter(own)], main: r.saved.llm.main, fast: r.saved.llm.fast }, cloud: r.saved.cloud } : structuredClone(r.saved)));
       })
@@ -772,6 +898,7 @@ export const SettingsDialog: React.FC = () => {
       const r = await api.saveSettings(draft);
       setSaved(r.saved);
       setEffective(r.effective);
+        setImageEngine(r.imageEngine ?? null);
       setDraft(structuredClone(r.saved));
       await refreshSystem();
       toast.success('Settings saved');
@@ -824,7 +951,7 @@ export const SettingsDialog: React.FC = () => {
               ) : section === 'speech' ? (
                 <SpeechSection s={draft} set={setDraft} />
               ) : section === 'media' ? (
-                <MediaSection s={draft} set={setDraft} />
+                <MediaSection s={draft} eff={effective} set={setDraft} imageEngine={imageEngine} />
               ) : section === 'agent' ? (
                 <AgentSection s={draft} set={setDraft} />
               ) : section === 'render' ? (

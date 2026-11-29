@@ -98,17 +98,17 @@ export const importStock = defineTool({
 export const generateImageTool = defineTool({
   name: 'generate_image',
   category: 'generate',
-  description: 'Generate an image with AI (OpenAI gpt-image / Gemini) for illustrations, backgrounds or b-roll when stock or user media cannot show the idea. Describe subject, style, composition, lighting; avoid text in images. Costs money.',
+  description: 'Generate an image with AI (the image model chosen in Settings: FLUX, gpt-image, Gemini…) for illustrations, backgrounds or b-roll when stock or user media cannot show the idea. Describe subject, style, composition, lighting; avoid text in images. Costs money.',
   schema: z.object({ prompt: z.string().min(10), aspect: z.enum(['16:9', '9:16', '1:1']).optional(), name: z.string().optional() }),
   execute: async (input, ctx) => {
     const engine = imageEngine(ctx.settings);
-    if (!engine) return { text: 'No image generation engine (needs an OpenAI or Gemini key). Use search_stock or ask the user for images.', isError: true };
-    const ok = await ctx.approve(`Generate an AI image with ${engine}: "${input.prompt.slice(0, 120)}"`);
+    if (!engine) return { text: 'No image generation engine (none chosen in Settings → Media). Use search_stock or ask the user for images.', isError: true };
+    const ok = await ctx.approve(`Generate an AI image with ${engine.label}: "${input.prompt.slice(0, 120)}"`);
     if (!ok) return { text: 'The user declined image generation.', isError: true };
     const p = await getProject(ctx);
     const aspect = input.aspect ?? (p.canvas.height > p.canvas.width ? '9:16' : '16:9');
     ctx.progress('Generating image…');
-    const img = await generateImage(input.prompt, aspect, ctx.settings);
+    const img = await generateImage(input.prompt, aspect, ctx.settings, engine);
     const asset = await registerAsset(ctx.projectId, {
       sourcePath: img.file,
       originalName: `${(input.name ?? input.prompt).slice(0, 40).replace(/[^\w\- ]+/g, '').trim() || 'ai-image'}${path.extname(img.file)}`,
