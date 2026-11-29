@@ -258,9 +258,10 @@ export const api = {
   stop: (id: string) => send('POST', `/api/projects/${id}/chat/stop`),
   resetChat: (id: string) => send('DELETE', `/api/projects/${id}/chat`),
 
-  settings: () => get<{ saved: any; effective: any }>('/api/settings'),
-  saveSettings: (body: unknown) => send<{ saved: any; effective: any }>('PUT', '/api/settings', body),
-  models: (provider: unknown) => send<{ models: string[] }>('POST', '/api/settings/models', { provider }),
+  settings: () => get<{ saved: any; effective: any; imageEngine?: string | null }>('/api/settings'),
+  saveSettings: (body: unknown) => send<{ saved: any; effective: any; imageEngine?: string | null }>('PUT', '/api/settings', body),
+  models: (provider: unknown) => send<{ models: string[]; imageModels?: string[] }>('POST', '/api/settings/models', { provider }),
+  testImage: (provider: unknown, model: string) => send<{ ok: boolean; image?: string; error?: string; latencyMs: number }>('POST', '/api/settings/test-image', { provider, model }),
   testLlm: (provider: unknown, model: string) => send<{ ok: boolean; reply?: string; error?: string; latencyMs: number; vision?: boolean }>('POST', '/api/settings/test-llm', { provider, model }),
   voices: () => get<{ engine: string; label: string; default: string; voices: { id: string; name: string; description?: string; gender?: string; accent?: string; preview?: string }[] }[]>('/api/voices'),
   templates: () => get<TemplateInfo[]>('/api/templates'),

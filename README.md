@@ -193,8 +193,10 @@ No model yet? You can still edit manually: drag media, graphics and sounds onto 
 | AI voiceover | ElevenLabs | OpenAI TTS, Gemini TTS | **Kokoro** (local, good quality), system voice |
 | Stock footage | Pexels, Pixabay (free keys) | | Openverse images (no key) |
 | Web research | Tavily | Brave Search | DuckDuckGo (no key) |
-| AI images | OpenAI gpt-image | Gemini image | none |
+| AI images | any provider you added that makes images: Nebius (FLUX, SDXL), OpenRouter, Together, OpenAI gpt-image, Gemini / Imagen | | none |
 | Music & SFX | Your uploads | | 12 built-in synthesized SFX + 2 beds |
+
+**AI models and AI images in Settings:** pick a provider for the Director and the list shows the models that provider's key can use (search it, or type any model id). **Fetch** on a provider sorts its models into chat models and image models. Settings → Media → AI images picks the provider and image model (or Automatic), with a **Test** button that makes one small image.
 
 Keys go in **Settings → Voice & speech** / **Media & search keys** or in `.env`. Local models (Whisper, Kokoro) download once on first use, roughly 80–150 MB each.
 

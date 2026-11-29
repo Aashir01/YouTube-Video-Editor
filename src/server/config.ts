@@ -42,6 +42,8 @@ export const ProviderSchema = z.object({
   headers: z.record(z.string(), z.string()).optional(),
   /** models known to accept images (beyond what their names suggest) */
   visionModels: z.array(z.string()).optional(),
+  /** image generation models this key can use (from the provider's model list) */
+  imageModels: z.array(z.string()).optional(),
 });
 export type ProviderConfig = z.infer<typeof ProviderSchema>;
 
@@ -99,7 +101,11 @@ const KeysSchema = z.object({
 });
 
 const ImageSettingsSchema = z.object({
-  engine: z.enum(['auto', 'openai', 'gemini', 'none']).default('auto'),
+  /** auto: a chosen provider, else OpenAI, Gemini, then any provider known to make images (Nebius, OpenRouter, Together) */
+  engine: z.enum(['auto', 'provider', 'openai', 'gemini', 'none']).default('auto'),
+  /** engine "provider" (or auto): one of the AI model providers, and its image model */
+  providerId: z.string().default(''),
+  model: z.string().default(''),
   openaiModel: z.string().default('gpt-image-1'),
   geminiModel: z.string().default('gemini-2.5-flash-image'),
 });
