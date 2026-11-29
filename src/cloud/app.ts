@@ -9,6 +9,8 @@
  *   POST /v1/account/logout               (token) forget this token
  *   POST /v1/account/forgot               { email } -> emails a reset link (same answer whether the account exists)
  *   POST /v1/account/reset                { code, password, device? } -> { token, account }; other devices signed out
+ *   POST /v1/account/verify               { email, code } -> account; confirms the email, the free credits arrive
+ *   POST /v1/account/verify/resend        (token) email a new confirmation code
  *   GET  /v1/account                      (token) plan and credits
  *   GET  /v1/account/usage?limit=50       (token) ledger and this period's totals
  *   POST /v1/chat/completions             (token) OpenAI-compatible, billed in credits
@@ -111,6 +113,7 @@ export const createCloudApp = (deps: CloudDeps) => {
       creditUsd: cfg.creditUsd,
       markup: cfg.markup,
       signupCredits: cfg.signupCredits,
+      verifyEmail: cfg.verifyEmail,
       referral: cfg.referral,
       plans: Object.values(plans),
       products: PRODUCTS.map((p) => ({ ...p, checkoutUrl: cfg.checkoutUrls[p.id] ?? null })),
@@ -123,9 +126,35 @@ export const createCloudApp = (deps: CloudDeps) => {
 
   const Credentials = z.object({ email: z.string().max(200), password: z.string().min(1).max(200), device: z.string().max(80).optional() });
 
+  /** Email the 6-digit code that confirms an address (and so releases the free credits). */
+  const sendVerifyCode = (to: { email: string; name: string }, code: string, credits: number) => {
+    const link = cfg.publicWebUrl ? `${cfg.publicWebUrl}/verify?email=${encodeURIComponent(to.email)}&code=${code}` : '';
+    const hello = to.name ? `Hi ${to.name},` : 'Hi,';
+    return mail({
+      to: to.email,
+      subject: `${code} is your Cutroom code`,
+      text: `${hello}\n\nWelcome to Cutroom! Your code is:\n\n${code}\n\nEnter it in Cutroom (Settings → Cutroom AI) to confirm your email and get your ${credits} free AI credits.${link ? ` Or open this link:\n\n${link}` : ''}\n\nThe code works for a day. If you didn't sign up, ignore this email.\n\nCutroom`,
+      html: `<p>${hello}</p><p>Welcome to Cutroom! Your code is:</p><p style="font-size:30px;font-weight:700;letter-spacing:6px;font-family:monospace">${code}</p><p>Enter it in Cutroom (Settings → Cutroom AI) to confirm your email and get your ${credits} free AI credits.</p>${link ? `<p><a href="${link}" style="display:inline-block;padding:10px 18px;background:#ff5a1f;color:#fff;border-radius:8px;text-decoration:none;font-weight:600">Confirm my email</a></p>` : ''}<p style="color:#666">The code works for a day. If you didn't sign up, ignore this email.</p><p>Cutroom</p>`,
+    }).catch((err) => console.error('[cloud] confirmation email failed:', (err as Error).message));
+  };
+
   app.post('/v1/account/signup', async (c) => {
     const body = Credentials.extend({ name: z.string().max(80).optional(), referral: z.string().max(20).optional() }).parse(await c.req.json());
-    return c.json(ledger.signup({ ...body, ip: clientIp(c, cfg.trustProxy) }));
+    const { verifyCode, ...r } = ledger.signup({ ...body, ip: clientIp(c, cfg.trustProxy) });
+    if (verifyCode) await sendVerifyCode(r.account, verifyCode, r.account.pendingCredits);
+    return c.json(r);
+  });
+
+  app.post('/v1/account/verify', async (c) => {
+    const b = z.object({ email: z.string().max(200), code: z.string().max(20) }).parse(await c.req.json());
+    return c.json(ledger.verifyEmail(b.email, b.code));
+  });
+
+  app.post('/v1/account/verify/resend', auth, async (c) => {
+    const r = ledger.resendVerifyCode(c.get('userId'));
+    if (!r) return c.json({ ok: true, verified: true, message: 'Your email is confirmed already' });
+    await sendVerifyCode(r, r.code, ledger.account(c.get('userId')).pendingCredits);
+    return c.json({ ok: true, verified: false, message: `A new code is on its way to ${r.email}. Check your inbox (and spam).` });
   });
 
   app.post('/v1/account/login', async (c) => {

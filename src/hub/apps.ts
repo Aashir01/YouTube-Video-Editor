@@ -63,7 +63,7 @@ const freePort = () =>
   });
 
 /** What a studio gets from the hub's environment: nothing secret, only what it needs to run. */
-const PASS_ENV = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'FFMPEG_PATH', 'FFPROBE_PATH', 'DIRECTOR_BROWSER', 'REMOTION_BROWSER_EXECUTABLE', 'PLAYWRIGHT_BROWSERS_PATH', 'CUTROOM_YOUTUBE_API_BASE', 'CUTROOM_GOOGLE_OAUTH_BASE', 'CUTROOM_GOOGLE_AUTH_URL', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
+const PASS_ENV = ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'TMPDIR', 'FFMPEG_PATH', 'FFPROBE_PATH', 'DIRECTOR_BROWSER', 'REMOTION_BROWSER_EXECUTABLE', 'PLAYWRIGHT_BROWSERS_PATH', 'CUTROOM_YOUTUBE_API_BASE', 'CUTROOM_GOOGLE_OAUTH_BASE', 'CUTROOM_GOOGLE_AUTH_URL', 'CUTROOM_GEMINI_API_BASE', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'NODE_EXTRA_CA_CERTS', 'SSL_CERT_FILE'];
 
 export const userDir = (cfg: HubConfig, userId: string) => {
   if (!/^[\w-]{3,64}$/.test(userId)) throw new Error('Bad account id');

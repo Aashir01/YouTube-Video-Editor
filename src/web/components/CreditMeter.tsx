@@ -31,11 +31,11 @@ export const CreditMeter: React.FC = () => {
         onClick={() => openSettings('cloud')}
         className={cn(
           'mr-1 flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold tabular-nums transition-colors',
-          !a ? 'border-line text-dim' : total <= 0 ? 'border-danger/50 bg-danger/10 text-danger' : low ? 'border-warn/50 bg-warn/10 text-warn' : 'border-line bg-black/25 text-text hover:border-line-2',
+          !a ? 'border-line text-dim' : a.verified === false && total <= 0 ? 'border-warn/50 bg-warn/10 text-warn' : total <= 0 ? 'border-danger/50 bg-danger/10 text-danger' : low ? 'border-warn/50 bg-warn/10 text-warn' : 'border-line bg-black/25 text-text hover:border-line-2',
         )}
       >
         <Zap className={cn('size-3.5', a && total > 0 && !low && 'text-accent')} />
-        {!a ? 'Offline' : total <= 0 ? 'Out of credits' : total.toLocaleString('en-US')}
+        {!a ? 'Offline' : a.verified === false && total <= 0 ? 'Confirm email' : total <= 0 ? 'Out of credits' : total.toLocaleString('en-US')}
       </button>
     </Tip>
   );

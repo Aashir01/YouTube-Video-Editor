@@ -11,9 +11,13 @@
  *   CLOUD_MODELS               a JSON file that replaces the built-in model catalog
  *   CREDIT_USD                 what one credit is worth in upstream cost (default 0.001)
  *   CLOUD_MARKUP               multiplier over upstream cost (default 1.15: fees and free credits)
- *   SIGNUP_CREDITS             one-time gift for new accounts (default 300)
+ *   SIGNUP_CREDITS             one-time gift for new accounts (default 100)
  *   FREE_MONTHLY_CREDITS       free plan's monthly top-up (default 50)
  *   CREATOR_MONTHLY_CREDITS    Creator plan's monthly credits (default 2000)
+ *   FREE_DAILY_BUDGET_USD      most the free plan may cost you in a day, everyone together (default 1;
+ *                              0 turns free AI off, "unlimited" removes the cap). Paying accounts never wait.
+ *   VERIFY_EMAIL               free credits only after the email is confirmed: auto (default: on when
+ *                              email can be sent, RESEND_API_KEY or MAIL_LOG_FILE), on, off
  *   SIGNUPS_PER_IP_PER_DAY     abuse limit (default 3)
  *   REFERRAL_INVITEE_CREDITS   extra gift for signing up with an invite code (default 100)
  *   REFERRAL_ACTIVE_CREDITS    for the inviter, once the friend has used REFERRAL_ACTIVE_AFTER credits (default 300 after 100)
@@ -59,6 +63,10 @@ export interface CloudConfig {
   freeMonthlyCredits: number;
   creatorMonthlyCredits: number;
   signupsPerIpPerDay: number;
+  /** most the free plan may cost upstream per UTC day, all accounts together (Infinity: no cap) */
+  freeDailyBudgetUsd: number;
+  /** hold free credits until the email is confirmed */
+  verifyEmail: boolean;
   referral: { invitee: number; active: number; activeAfter: number; purchase: number; monthlyCap: number };
   /** read the client address from X-Forwarded-For (behind a reverse proxy) */
   trustProxy: boolean;
@@ -83,10 +91,17 @@ export const loadCloudConfig = (env: NodeJS.ProcessEnv = process.env): CloudConf
   modelsFile: env.CLOUD_MODELS || undefined,
   creditUsd: num('CREDIT_USD', 0.001),
   markup: num('CLOUD_MARKUP', 1.15),
-  signupCredits: num('SIGNUP_CREDITS', 300),
+  signupCredits: num('SIGNUP_CREDITS', 100),
   freeMonthlyCredits: num('FREE_MONTHLY_CREDITS', 50),
   creatorMonthlyCredits: num('CREATOR_MONTHLY_CREDITS', 2000),
   signupsPerIpPerDay: num('SIGNUPS_PER_IP_PER_DAY', 3),
+  freeDailyBudgetUsd: /^(unlimited|none|off|no)$/i.test(env.FREE_DAILY_BUDGET_USD?.trim() ?? '') ? Infinity : Math.max(0, num('FREE_DAILY_BUDGET_USD', 1)),
+  verifyEmail: (() => {
+    const v = (env.VERIFY_EMAIL ?? 'auto').trim().toLowerCase();
+    if (/^(1|on|true|yes)$/.test(v)) return true;
+    if (/^(0|off|false|no)$/.test(v)) return false;
+    return Boolean(env.RESEND_API_KEY || env.MAIL_LOG_FILE);
+  })(),
   referral: {
     invitee: num('REFERRAL_INVITEE_CREDITS', 100),
     active: num('REFERRAL_ACTIVE_CREDITS', 300),

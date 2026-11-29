@@ -90,7 +90,14 @@ const MessageView: React.FC<{ m: ChatMessage }> = React.memo(({ m }) => {
       return (
         <div className={cn('flex items-start justify-center gap-1.5 px-4 text-center text-[11px] leading-snug', m.level === 'error' ? 'text-danger' : m.level === 'warning' ? 'text-warn' : 'text-dim')}>
           {m.level === 'error' ? <TriangleAlert className="mt-px size-3.5 shrink-0" /> : m.level === 'warning' ? <TriangleAlert className="mt-px size-3.5 shrink-0" /> : <Info className="mt-px size-3.5 shrink-0" />}
-          <span>{m.text}</span>
+          <span>
+            {m.text}
+            {m.level === 'error' && /Gemini key|Confirm your email/.test(m.text) && (
+              <button className="ml-1.5 font-semibold text-accent-2-ink underline" onClick={() => useStudio.getState().openSettings('cloud')}>
+                {/Confirm your email/.test(m.text) ? 'Enter the code' : 'Set up a free Gemini key'}
+              </button>
+            )}
+          </span>
         </div>
       );
     default:

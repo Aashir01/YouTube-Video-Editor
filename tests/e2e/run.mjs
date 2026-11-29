@@ -76,7 +76,7 @@ children.push(llm);
 const cloudLog = fs.openSync(path.join(out, 'cloud.log'), 'a');
 const cloud = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', path.join(root, 'src', 'cloud', 'main.ts')], {
   cwd: root,
-  env: { ...process.env, CLOUD_PORT: String(cloudPort), CLOUD_HOST: '127.0.0.1', CLOUD_DB: path.join(data, 'cloud', 'cloud.db'), OPENROUTER_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, OPENROUTER_API_KEY: 'fake-upstream-key', ADMIN_TOKEN: ADMIN, CONTACT_URL: 'https://example.com/top-up', SIGNUPS_PER_IP_PER_DAY: '50', PUBLIC_WEB_URL: hubBase, MAIL_LOG_FILE: path.join(out, 'mail.log') },
+  env: { ...process.env, CLOUD_PORT: String(cloudPort), CLOUD_HOST: '127.0.0.1', CLOUD_DB: path.join(data, 'cloud', 'cloud.db'), OPENROUTER_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, OPENROUTER_API_KEY: 'fake-upstream-key', ADMIN_TOKEN: ADMIN, CONTACT_URL: 'https://example.com/top-up', SIGNUPS_PER_IP_PER_DAY: '50', PUBLIC_WEB_URL: hubBase, MAIL_LOG_FILE: path.join(out, 'mail.log'), SIGNUP_CREDITS: '300' },
   stdio: ['ignore', cloudLog, cloudLog],
 });
 children.push(cloud);
@@ -111,6 +111,7 @@ const hub = spawn(hubBin, hubArgs, {
     CUTROOM_GOOGLE_AUTH_URL: `http://127.0.0.1:${llmPort}/o/oauth2/v2/auth`,
     CUTROOM_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth`,
     CUTROOM_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`,
+    CUTROOM_GEMINI_API_BASE: `http://127.0.0.1:${llmPort}/gemini`,
   },
   stdio: ['ignore', hubLog, hubLog],
 });
@@ -120,7 +121,7 @@ const server = spawn(process.execPath, [path.join(root, 'bin', 'director.mjs'), 
   cwd: root,
   // OpenAI voices (and any other OpenAI SDK call) go to the scripted model too, never to the real API,
   // and so does YouTube publishing
-  env: { ...process.env, DIRECTOR_DATA_DIR: data, OPENAI_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, CUTROOM_CLOUD_URL: cloudBase, CUTROOM_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`, CUTROOM_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth` },
+  env: { ...process.env, DIRECTOR_DATA_DIR: data, OPENAI_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, CUTROOM_CLOUD_URL: cloudBase, CUTROOM_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`, CUTROOM_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth`, CUTROOM_GEMINI_API_BASE: `http://127.0.0.1:${llmPort}/gemini` },
   stdio: ['ignore', serverLog, serverLog],
 });
 children.push(server);

@@ -67,6 +67,16 @@ export const hasImages = (messages: unknown[]) => messages.some((m) => Array.isA
 
 const running = new Map<string, number>();
 
+/** Free-plan use: paid for by the operator's daily free budget (an account that bought credits is paying). */
+export const isFreeUse = (account: { plan: string; credits: { extra: number } }) => account.plan === 'free' && account.credits.extra <= 0;
+
+const FREE_KEY_HINT = 'connect your own free Google Gemini key in Settings → Cutroom AI (it takes a minute)';
+
+const hoursUntil = (ms: number, now = Date.now()) => {
+  const h = Math.max(1, Math.round((ms - now) / 3_600_000));
+  return h === 1 ? 'about an hour' : `about ${h} hours`;
+};
+
 export const findModel = (catalog: CloudModel[], id: unknown) => catalog.find((m) => m.id === id) ?? catalog.find((m) => typeof id === 'string' && m.route[0] === id);
 
 export const handleChat = async (deps: GatewayDeps, userId: string, body: Record<string, unknown>, signal?: AbortSignal): Promise<Response> => {
@@ -80,15 +90,25 @@ export const handleChat = async (deps: GatewayDeps, userId: string, body: Record
   // can the account afford the prompt and a reply of reasonable length?
   const estIn = estimateInputTokens(body as never);
   const cap = Number(body.max_tokens ?? body.max_completion_tokens) || 2000;
-  const estimate = creditsFor(cfg, model, costOfTokens(model, estIn, Math.min(cap, 2000)));
+  const estimatedCost = costOfTokens(model, estIn, Math.min(cap, 2000));
+  const estimate = creditsFor(cfg, model, estimatedCost);
+  if (!account.verified && account.credits.total <= 0)
+    return openaiError(402, 'verify_email', `Confirm your email to get your ${account.pendingCredits} free credits: enter the 6-digit code we sent to ${account.email} in Settings → Cutroom AI. Or ${FREE_KEY_HINT}.`);
   if (account.credits.total <= 0 || account.credits.total < estimate)
     return openaiError(
       402,
       'out_of_credits',
       account.credits.total <= 0
-        ? `You're out of Cutroom AI credits. Top up or upgrade in Settings → Cutroom AI${account.plan === 'free' ? ` (free credits come back on ${new Date(account.renewsAt).toDateString()})` : ''}.`
+        ? `You're out of Cutroom AI credits. Top up or upgrade in Settings → Cutroom AI${account.plan === 'free' ? ` (free credits come back on ${new Date(account.renewsAt).toDateString()}), or ${FREE_KEY_HINT}` : ''}.`
         : `This request needs about ${estimate} credits and ${account.credits.total} are left. Top up in Settings → Cutroom AI, or use a cheaper model.`,
     );
+  // the free plan shares a daily budget, so a crowd of free accounts can't run up the bill
+  const free = isFreeUse(account);
+  if (free && Number.isFinite(cfg.freeDailyBudgetUsd)) {
+    if (cfg.freeDailyBudgetUsd <= 0) return openaiError(429, 'free_budget', `Free AI isn't offered on this server right now. To keep going for free, ${FREE_KEY_HINT}; or get the Creator plan or a credit pack.`);
+    if (ledger.freeSpentToday().usd + estimatedCost > cfg.freeDailyBudgetUsd)
+      return openaiError(429, 'free_budget', `Today's free AI is used up (it comes back in ${hoursUntil(ledger.freeBudgetResetsAt())}; your credits are safe). To keep going now for free, ${FREE_KEY_HINT}. Or get the Creator plan or a credit pack, which never wait.`);
+  }
   if ((running.get(userId) ?? 0) >= cfg.maxConcurrent) return openaiError(429, 'too_many_requests', `At most ${cfg.maxConcurrent} AI requests can run at once per account; wait for one to finish`);
   if (!cfg.upstreamKey && cfg.upstreamUrl.includes('openrouter.ai')) return openaiError(503, 'not_configured', 'Cutroom Cloud has no upstream key configured (OPENROUTER_API_KEY)');
 
@@ -109,6 +129,7 @@ export const handleChat = async (deps: GatewayDeps, userId: string, body: Record
     const output = usage?.completion_tokens ?? 0;
     const cost = typeof usage?.cost === 'number' ? usage.cost : costOfTokens(model, input, output);
     if (cost <= 0 && !input && !output) return;
+    if (free) ledger.addFreeSpend(cost);
     try {
       ledger.charge(userId, creditsFor(cfg, model, cost), {
         note: fallback ? `${model.name} (stopped early)` : model.name,

@@ -748,14 +748,18 @@ export const SettingsDialog: React.FC = () => {
       .catch((err) => toast.error(errorText(err)));
   }, [open]);
 
-  /** Cutroom AI changed the models on the server: take them over without losing other unsaved edits. */
+  /**
+   * Cutroom AI (or the free Gemini key) changed the models on the server: take them over without
+   * losing other unsaved edits (a Save must not bring a removed key back, or drop a new one).
+   */
   const reloadModels = () =>
     api
       .settings()
       .then((r) => {
         setSaved(r.saved);
         setEffective(r.effective);
-        setDraft((d) => (d ? { ...d, llm: { ...d.llm, main: r.saved.llm.main, fast: r.saved.llm.fast }, cloud: r.saved.cloud } : structuredClone(r.saved)));
+        const own = (p: { id: string }) => p.id === 'gemini-free';
+        setDraft((d) => (d ? { ...d, llm: { ...d.llm, providers: [...d.llm.providers.filter((p) => !own(p)), ...r.saved.llm.providers.filter(own)], main: r.saved.llm.main, fast: r.saved.llm.fast }, cloud: r.saved.cloud } : structuredClone(r.saved)));
       })
       .catch(() => undefined);
 

@@ -3,7 +3,7 @@
 // API), sign out and back in.
 const path = require('path');
 const { execFileSync } = require('child_process');
-const { BASE, api, post, put, ops, check, launch, waitFor, getProject, pixel, LLM, OUT, DATA } = require('../lib.cjs');
+const { BASE, api, post, put, ops, check, launch, waitFor, getProject, pixel, mailCode, LLM, LLM_LOG, OUT, DATA } = require('../lib.cjs');
 
 const CLOUD = process.env.CUTROOM_E2E_CLOUD;
 const ADMIN = process.env.CUTROOM_E2E_ADMIN;
@@ -42,7 +42,13 @@ const PER_REQUEST = Math.ceil(((1200 * 2e-6 + 80 * 8e-6) * 1.15) / 0.001 - 1e-9)
   const pid = (await post('/api/projects', { name: 'Cloud e2e', format: 'long' })).id;
   await ops(pid, [{ op: 'addClip', trackId: 'Main', clip: { id: 'bg', type: 'scene', template: 'title-card', start: 0, duration: 8, props: { title: 'Coffee' } } }]);
 
-  const { page, shot, finish } = await launch('cloud');
+  const { page, shot, finish, errors } = await launch('cloud');
+  // the wrong code and the wrong key below are refused with a 400 each: expect exactly those
+  const expected400 = () => {
+    const i = errors.findIndex((e) => /status of 400/.test(e));
+    check(i >= 0, 'the refusal is a plain 400');
+    if (i >= 0) errors.splice(i, 1);
+  };
   await page.goto(`${BASE}/?project=${pid}`, { waitUntil: 'load' });
   await page.locator('[data-clip-id="bg"]').waitFor({ timeout: 20000 });
   const meter = page.getByTestId('credit-meter');
@@ -56,8 +62,21 @@ const PER_REQUEST = Math.ceil(((1200 * 2e-6 + 80 * 8e-6) * 1.15) / 0.001 - 1e-9)
   await page.getByLabel('Email').fill(EMAIL);
   await page.getByLabel('Password').fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account and get free credits' }).click();
-  await page.locator('[data-sonner-toast]').filter({ hasText: /Welcome to Cutroom AI: 350 free credits/ }).waitFor({ timeout: 20000 });
-  check((await page.getByTestId('cloud-credits').innerText()) === '350', 'a new account starts with 350 credits (300 welcome + 50 this month)');
+  await page.locator('[data-sonner-toast]').filter({ hasText: /Enter the code we emailed you to get 350 free credits/ }).waitFor({ timeout: 20000 });
+  // the free credits wait for the emailed code (so made-up accounts get nothing)
+  await page.getByTestId('verify-email').waitFor({ timeout: 10000 });
+  check((await page.getByTestId('cloud-credits').innerText()) === '0', 'a new account has no credits until its email is confirmed');
+  const emailed = mailCode(EMAIL);
+  check(/^\d{6}$/.test(emailed ?? ''), `a 6-digit code is emailed (${emailed})`);
+  await page.getByLabel('Confirmation code').fill(emailed === '000000' ? '111111' : '000000');
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.getByTestId('verify-email').getByText(/not right/).waitFor({ timeout: 10000 });
+  check(true, 'a wrong code is refused');
+  expected400();
+  await page.getByLabel('Confirmation code').fill(emailed);
+  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.locator('[data-sonner-toast]').filter({ hasText: /Email confirmed: 350 free credits/ }).waitFor({ timeout: 20000 });
+  check((await page.getByTestId('cloud-credits').innerText()) === '350' && !(await page.getByTestId('verify-email').count()), 'with the code, the account gets 350 credits (300 welcome + 50 this month)');
   check(await page.getByText('Free plan', { exact: true }).isVisible(), 'on the Free plan');
   await shot('01-signed-up');
   let settings = await api('/api/settings');
@@ -103,7 +122,8 @@ const PER_REQUEST = Math.ceil(((1200 * 2e-6 + 80 * 8e-6) * 1.15) / 0.001 - 1e-9)
   await page.evaluate(() => window.cutroom.store.getState().openSettings('cloud'));
   const code = await page.getByTestId('invite-code').innerText();
   const friend = await (await fetch(`${CLOUD}/v1/account/signup`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': '10.9.9.9' }, body: JSON.stringify({ email: 'friend@example.com', password: 'friend password', referral: code }) })).json();
-  check(friend.account?.credits.bonus === 400, `a friend who joins with the invite code ${code} gets 100 extra credits (${friend.account?.credits.bonus} in gifts)`);
+  const friendOk = await (await fetch(`${CLOUD}/v1/account/verify`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'friend@example.com', code: mailCode('friend@example.com') }) })).json();
+  check(friend.account?.pendingCredits === 450 && friendOk.credits?.bonus === 400, `a friend who joins with the invite code ${code} gets 100 extra credits once confirmed (${friendOk.credits?.bonus} in gifts)`);
   await admin('purchase', { email: 'friend@example.com', product: 'pack_5', ref: 'friend-pack' });
   await refresh();
   await page.getByTestId('invite-stats').getByText('1 joined · 0 using it · 1,000 credits earned').waitFor({ timeout: 10000 });
@@ -127,7 +147,41 @@ const PER_REQUEST = Math.ceil(((1200 * 2e-6 + 80 * 8e-6) * 1.15) / 0.001 - 1e-9)
   await page.keyboard.press('Enter');
   await page.getByText(/out of Cutroom AI credits/).first().waitFor({ timeout: 30000 });
   check(true, 'with no credits left the Director explains how to top up');
+  check(await page.getByRole('button', { name: 'Set up a free Gemini key' }).first().isVisible(), 'and offers to set up a free Gemini key');
   await shot('03-out-of-credits');
+
+  // 4b) keep going for free with your own Gemini key (from Google AI Studio)
+  await page.getByRole('button', { name: 'Set up a free Gemini key' }).first().click();
+  const gem = page.getByTestId('free-gemini');
+  await gem.waitFor({ timeout: 10000 });
+  await gem.getByRole('button', { name: 'Set it up' }).click();
+  check((await gem.getByRole('link', { name: /Google AI Studio/ }).getAttribute('href')) === 'https://aistudio.google.com/apikey', 'the steps link to where Google hands out free keys');
+  await gem.getByLabel('Gemini API key').fill('AIzaBADBADBADBADBADBADBAD123');
+  await gem.getByRole('button', { name: 'Connect' }).click();
+  await gem.getByText(/Google didn't accept this key/).waitFor({ timeout: 20000 });
+  check(true, 'a wrong key is refused in plain words');
+  expected400();
+  await gem.getByLabel('Gemini API key').fill('  AIzaGOODexampleexample1234567 ');
+  await gem.getByRole('button', { name: 'Connect' }).click();
+  await page.locator('[data-sonner-toast]').filter({ hasText: 'The Director now runs free on gemini-2.5-flash' }).waitFor({ timeout: 20000 });
+  settings = await api('/api/settings');
+  check(settings.saved.llm.main?.providerId === 'gemini-free' && settings.saved.llm.main.model === 'gemini-2.5-flash' && settings.saved.llm.fast?.model === 'gemini-2.5-flash-lite', 'the key is checked, and the newest Flash runs the Director (Flash-Lite the small jobs)');
+  check(settings.saved.llm.providers.find((p) => p.id === 'gemini-free')?.apiKey === '••••4567', 'the key is saved (masked in the UI)');
+  await shot('03b-free-gemini');
+  check(await page.getByText('Keys are stored locally').isVisible(), 'connecting leaves no unsaved changes behind in Settings');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden', timeout: 5000 }).catch(() => undefined);
+  await composer.click();
+  await composer.fill('Say hi');
+  await page.keyboard.press('Enter');
+  await page.getByText('This answer came from your free Gemini key').first().waitFor({ timeout: 60000 });
+  check(require('fs').readFileSync(LLM_LOG, 'utf8').includes('streamGenerateContent'), 'the Director runs on Gemini with the free key, out of credits or not');
+  await page.evaluate(() => window.cutroom.store.getState().openSettings('cloud'));
+  await gem.getByRole('button', { name: /Use Cutroom AI credits instead/ }).click();
+  await page.locator('[data-sonner-toast]').filter({ hasText: 'The Director runs on Cutroom AI again' }).waitFor({ timeout: 10000 });
+  settings = await api('/api/settings');
+  check(settings.saved.llm.main?.providerId === 'cutroom', 'one click goes back to Cutroom AI credits');
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   // 5) a manual payment (until checkout links exist): Creator plan, 2,000 credits a month
   await admin('purchase', { email: EMAIL, product: 'creator_month', ref: 'e2e-payment-1' });

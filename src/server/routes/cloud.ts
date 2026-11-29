@@ -9,10 +9,15 @@
  *   POST /api/cloud/use        make Cutroom AI the Director's models { main?, fast? }
  *   GET  /api/cloud/usage
  *   GET  /api/cloud/plans
+ *   POST /api/cloud/verify     { code } confirm the email: the free credits arrive
+ *   POST /api/cloud/verify/resend
+ *   POST /api/cloud/gemini     { key } connect the person's own free Gemini key and run the Director on it
+ *   DELETE /api/cloud/gemini   remove it (back to Cutroom AI)
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { CLOUD_PROVIDER_ID, cloudUrl, getSavedSettings, getSettings, saveSettings, type Settings } from '../config';
+import { checkGeminiKey, FREE_GEMINI_ID, GEMINI_KEY_URL, GeminiKeyError, withGemini, withoutGemini } from '../services/free-gemini';
 
 export const cloud = new Hono();
 
@@ -75,9 +80,14 @@ const signedOut = (s: Settings): Settings => {
   return { ...s, cloud: { ...s.cloud, token: '', plan: '' }, llm: { ...s.llm, main: back(s.llm.main, 0), fast: back(s.llm.fast, 1) } };
 };
 
+const geminiOf = (s: Settings) => {
+  const p = s.llm.providers.find((x) => x.id === FREE_GEMINI_ID);
+  return { keyUrl: GEMINI_KEY_URL, connected: Boolean(p?.apiKey), inUse: s.llm.main?.providerId === FREE_GEMINI_ID, model: s.llm.main?.providerId === FREE_GEMINI_ID ? s.llm.main.model : (p?.models[0] ?? '') };
+};
+
 const status = async () => {
   const s = getSavedSettings();
-  const base = { url: cloudUrl(s), email: s.cloud.email, models: s.cloud.models, inUse: pointsAtCloud(s), main: s.llm.main, fast: s.llm.fast };
+  const base = { url: cloudUrl(s), email: s.cloud.email, models: s.cloud.models, inUse: pointsAtCloud(s), main: s.llm.main, fast: s.llm.fast, gemini: geminiOf(s) };
   if (!s.cloud.token) return { ...base, signedIn: false as const };
   try {
     const account = await call<Record<string, unknown>>('/account', { token: s.cloud.token });
@@ -159,4 +169,43 @@ cloud.get('/plans', async (c) => {
   } catch (err) {
     return send(c, err);
   }
+});
+
+cloud.post('/verify', async (c) => {
+  const { code } = z.object({ code: z.string().min(1).max(20) }).parse(await c.req.json());
+  const s = getSavedSettings();
+  if (!s.cloud.token) return c.json({ error: 'Sign in to Cutroom AI first' }, 400);
+  try {
+    await call('/account/verify', { body: { email: s.cloud.email, code } });
+    return c.json(await status());
+  } catch (err) {
+    return send(c, err);
+  }
+});
+
+cloud.post('/verify/resend', async (c) => {
+  const s = getSavedSettings();
+  if (!s.cloud.token) return c.json({ error: 'Sign in to Cutroom AI first' }, 400);
+  try {
+    return c.json(await call('/account/verify/resend', { method: 'POST', body: {}, token: s.cloud.token }));
+  } catch (err) {
+    return send(c, err);
+  }
+});
+
+cloud.post('/gemini', async (c) => {
+  const { key } = z.object({ key: z.string().max(400) }).parse(await c.req.json());
+  try {
+    const r = await checkGeminiKey(key);
+    saveSettings(withGemini(getSavedSettings(), r));
+    return c.json({ ...(await status()), connected: { main: r.main, fast: r.fast } });
+  } catch (err) {
+    if (err instanceof GeminiKeyError) return c.json({ error: err.message }, 400);
+    return send(c, err);
+  }
+});
+
+cloud.delete('/gemini', async (c) => {
+  saveSettings(withoutGemini(getSavedSettings(), CLOUD_PROVIDER_ID));
+  return c.json(await status());
 });

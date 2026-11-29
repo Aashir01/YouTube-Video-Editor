@@ -3,7 +3,7 @@
 // none of the first one's work; the website's safety limits hold; sign out.
 const fs = require('fs');
 const path = require('path');
-const { check, launch, media, OUT, DATA, LLM_LOG } = require('../lib.cjs');
+const { check, launch, media, mailCode, OUT, DATA, LLM_LOG } = require('../lib.cjs');
 
 const HUB = process.env.CUTROOM_E2E_HUB;
 const inPage = (page, url, init = {}) =>
@@ -23,11 +23,19 @@ const inPage = (page, url, init = {}) =>
   );
 const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
-const signUp = async (page, email) => {
+const signUp = async (page, email, { confirm = true } = {}) => {
   await page.goto(HUB, { waitUntil: 'load' });
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill('website password 1');
   await page.getByRole('button', { name: 'Create account and get free credits' }).click();
+  // a new account confirms its email first: the code arrives by email
+  await page.getByText('Confirm your email').waitFor({ timeout: 20000 });
+  if (confirm) {
+    await page.getByLabel('Code').fill(mailCode(email));
+    await page.getByRole('button', { name: 'Confirm and get my credits' }).click();
+    await page.getByText('Email confirmed').waitFor({ timeout: 20000 });
+    await page.getByRole('link', { name: 'Open my studio' }).click();
+  } else await page.getByRole('link', { name: /Skip for now/ }).click();
   await page.getByText('What are we').waitFor({ timeout: 120000 });
 };
 
@@ -152,7 +160,8 @@ const signUp = async (page, email) => {
   // 6) a second person sees nothing of the first one's
   const other = await browser.newContext({ viewport: { width: 1400, height: 860 } });
   const page2 = await other.newPage();
-  await signUp(page2, 'web-b@example.com');
+  await signUp(page2, 'web-b@example.com', { confirm: false });
+  check((await page2.getByTestId('credit-meter').innerText()) === 'Confirm email', 'skipping the code: the studio opens, and the meter asks to confirm the email');
   const list2 = await inPage(page2, '/api/projects');
   check(Array.isArray(list2.body) && !list2.body.some((p) => p.id === pid), "another account doesn't see the first one's projects");
   const peek = await inPage(page2, `/api/projects/${pid}`);

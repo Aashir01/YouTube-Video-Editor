@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { Copy, ExternalLink, Gift, LogOut, Share2, Sparkles, Zap } from 'lucide-react';
+import { Copy, ExternalLink, Gift, LogOut, MailCheck, Share2, Sparkles, Zap } from 'lucide-react';
 import { PRODUCT } from '../../../shared/product';
 import { api, type CloudPlans, type CloudStatus, type CloudUsage } from '../../lib/api';
 import { useStudio } from '../../lib/store';
 import { cn, copyText, errorText } from '../../lib/utils';
 import { Badge, Field, ProgressBar, SelectField, Spinner } from '../ui';
+import { FreeGemini } from './FreeGemini';
 
 const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({ children, className, ...rest }) => (
   <div className={cn('rounded-xl border border-line bg-panel-2 p-4', className)} {...rest}>
@@ -43,7 +44,13 @@ const SignIn: React.FC<{ status: CloudStatus; onDone: (s: CloudStatus) => void }
         setError(s.error ?? 'Could not sign in');
         return;
       }
-      toast.success(mode === 'signup' ? `Welcome to Cutroom AI: ${fmt(s.account?.credits.total ?? 0)} free credits` : 'Signed in to Cutroom AI');
+      toast.success(
+        mode === 'signup'
+          ? s.account?.verified === false
+            ? `Welcome! Enter the code we emailed you to get ${fmt(s.account.pendingCredits ?? 0)} free credits`
+            : `Welcome to Cutroom AI: ${fmt(s.account?.credits.total ?? 0)} free credits`
+          : 'Signed in to Cutroom AI',
+      );
       onDone(s);
     } catch (err) {
       setError(errorText(err));
@@ -91,6 +98,59 @@ const SignIn: React.FC<{ status: CloudStatus; onDone: (s: CloudStatus) => void }
   );
 };
 
+/** Confirm the email with the 6-digit code: the free credits wait until then (so made-up accounts get nothing). */
+const VerifyEmail: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) => void }> = ({ status, onChange }) => {
+  const a = status.account!;
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const confirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const s = await api.cloudVerify(code);
+      onChange(s);
+      toast.success(`Email confirmed: ${fmt(s.account?.credits.total ?? 0)} free credits are yours`);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const resend = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      toast.success((await api.cloudResendCode()).message);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="grid gap-2.5 border-warn/40 bg-warn/[0.06]" data-testid="verify-email">
+      <div className="flex items-center gap-2 text-sm font-semibold">
+        <MailCheck className="size-4 text-warn" /> Confirm your email to get {fmt(a.pendingCredits ?? 0)} free credits
+      </div>
+      <p className="text-[11px] leading-relaxed text-muted">
+        We sent a 6-digit code to <span className="text-text">{a.email}</span>. Check your inbox (and spam).
+      </p>
+      <form className="flex gap-2" onSubmit={(e) => void confirm(e)}>
+        <input className="field w-36 text-center font-mono text-base tracking-[0.3em]" aria-label="Confirmation code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} />
+        <button className="btn btn-primary btn-sm" disabled={busy || code.replace(/\D/g, '').length !== 6}>
+          {busy ? <Spinner /> : null} Confirm
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm text-dim" disabled={busy} onClick={() => void resend()}>
+          Send a new code
+        </button>
+      </form>
+      {error && <div className="rounded-lg bg-danger/10 px-3 py-2 text-xs text-danger">{error}</div>}
+    </Card>
+  );
+};
+
 const Account: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) => void }> = ({ status, onChange }) => {
   const a = status.account;
   // on the website, signing out of Cutroom AI is signing out of the site
@@ -129,6 +189,7 @@ const Account: React.FC<{ status: CloudStatus; onChange: (s: CloudStatus) => voi
   const fast = status.fast?.providerId === 'cutroom' ? status.fast.model : '';
   return (
     <>
+      {a.verified === false && <VerifyEmail status={status} onChange={onChange} />}
       <Card className="grid gap-4" data-testid="cloud-account">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
@@ -344,6 +405,7 @@ export const CloudSection: React.FC<{ onChanged: () => void }> = ({ onChanged })
       ) : (
         <SignIn status={status} onDone={update} />
       )}
+      {status && <FreeGemini status={status} onChange={update} />}
       {status && <Plans status={status} />}
       {status?.signedIn && status.account?.referralCode && <Invite account={status.account} />}
       {!hosted && (
