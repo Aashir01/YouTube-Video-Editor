@@ -138,7 +138,7 @@ The catalog is in `src/cloud/catalog.ts`. To replace it without code, point `CLO
 
 The app signs in with `auto` (Director) and `auto-fast` (small jobs). Changing those two entries moves every user to a new model at once.
 
-Check model ids and prices on openrouter.ai/models before you launch: they change often.
+Models get retired on OpenRouter (Kimi K2 was), and prices change. Run `node scripts/check-cloud-models.mjs` now and then, on the server or any computer with internet: it lists every catalog model as ok or MISSING with its current price, for free.
 
 ## Admin
 

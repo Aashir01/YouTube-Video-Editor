@@ -9,6 +9,7 @@
  * Prices are USD per million tokens and only used when the upstream does not report a request's
  * cost (OpenRouter does) and to estimate whether an account can afford a request.
  * Replace the whole list with a JSON file (CLOUD_MODELS): [{ id, name, route, tier, ... }].
+ * Models come and go on OpenRouter (Kimi K2 was retired): check them with scripts/check-cloud-models.mjs.
  */
 import fs from 'node:fs';
 import { z } from 'zod';
@@ -55,7 +56,6 @@ export const DEFAULT_MODELS: CloudModel[] = [
   },
   { id: 'deepseek/deepseek-v3.2', name: 'DeepSeek V3.2', route: ['deepseek/deepseek-v3.2'], tier: 'standard', vision: false, note: 'Open model, strong writer, very cheap', price: { input: 0.28, output: 0.42 } },
   { id: 'qwen/qwen3-235b-a22b-2507', name: 'Qwen3 235B', route: ['qwen/qwen3-235b-a22b-2507'], tier: 'standard', vision: false, note: 'Open model, many languages', price: { input: 0.1, output: 0.6 } },
-  { id: 'moonshotai/kimi-k2', name: 'Kimi K2', route: ['moonshotai/kimi-k2'], tier: 'standard', vision: false, note: 'Open model, good with tools', price: { input: 0.5, output: 2.4 } },
   { id: 'z-ai/glm-4.6', name: 'GLM 4.6', route: ['z-ai/glm-4.6'], tier: 'standard', vision: false, note: 'Open model, good with tools', price: { input: 0.45, output: 1.9 } },
   { id: 'meta-llama/llama-4-maverick', name: 'Llama 4 Maverick', route: ['meta-llama/llama-4-maverick'], tier: 'standard', vision: true, note: 'Open model with vision', price: { input: 0.15, output: 0.6 } },
   { id: 'google/gemini-2.5-flash', name: 'Gemini 2.5 Flash', route: ['google/gemini-2.5-flash'], tier: 'standard', vision: true, note: 'Fast, sees images', price: { input: 0.3, output: 2.5 } },
