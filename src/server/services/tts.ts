@@ -1,4 +1,7 @@
 import { spawn } from 'node:child_process';
+import { modelCacheDir } from './models';
+
+const KOKORO_MODEL = 'onnx-community/Kokoro-82M-v1.0-ONNX';
 import { importOptional, type TransformersModule } from '../optional';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
@@ -233,7 +236,7 @@ const gemini = async (text: string, engine: TtsEngine, s: Settings, voice?: stri
 };
 
 type KokoroInstance = {
-  stream: (text: string, opts: { voice?: string; speed?: number }) => AsyncGenerator<{ text: string; audio: { audio: Float32Array; sampling_rate: number } }>;
+  stream: (text: string | object, opts: { voice?: string; speed?: number }) => AsyncGenerator<{ text: string; audio: { audio: Float32Array; sampling_rate: number } }>;
 };
 let kokoroPromise: Promise<KokoroInstance> | null = null;
 
@@ -241,9 +244,9 @@ const kokoro = async (text: string, s: Settings, voice?: string, speed?: number)
   if (!kokoroPromise) {
     kokoroPromise = (async () => {
       const tf = await importOptional<TransformersModule>('@huggingface/transformers');
-      tf.env.cacheDir = path.join(SHARED_CACHE_DIR, 'models');
       const { KokoroTTS } = (await importOptional('kokoro-js')) as { KokoroTTS: { from_pretrained: (id: string, o: Record<string, unknown>) => Promise<KokoroInstance> } };
-      return KokoroTTS.from_pretrained('onnx-community/Kokoro-82M-v1.0-ONNX', { dtype: 'q8', device: 'cpu' });
+      tf.env.cacheDir = modelCacheDir(KOKORO_MODEL);
+      return KokoroTTS.from_pretrained(KOKORO_MODEL, { dtype: 'q8', device: 'cpu' });
     })();
     kokoroPromise.catch(() => (kokoroPromise = null));
   }
@@ -253,7 +256,13 @@ const kokoro = async (text: string, s: Settings, voice?: string, speed?: number)
   const words: Word[] = [];
   let sr = 24000;
   let t = 0;
-  for await (const piece of tts.stream(text, { voice: v, speed: speed ?? 1 })) {
+  // kokoro-js leaves a plain string's stream open after the last sentence and waits forever: hand it
+  // the text as a stream that is closed, so it finishes
+  const { TextSplitterStream } = (await importOptional('kokoro-js')) as { TextSplitterStream: new () => { push: (...t: string[]) => void; close: () => void } };
+  const splitter = new TextSplitterStream();
+  splitter.push(text);
+  splitter.close();
+  for await (const piece of tts.stream(splitter as never, { voice: v, speed: speed ?? 1 })) {
     sr = piece.audio.sampling_rate;
     const dur = piece.audio.audio.length / sr;
     words.push(...estimateWordTimings(piece.text, dur, t));

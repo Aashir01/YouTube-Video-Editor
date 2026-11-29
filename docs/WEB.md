@@ -68,6 +68,12 @@ Run it again to update. Open studios restart.
 - `journalctl -u cutroom-web` shows the hub's log.
 - Each studio's log is `HUB_DATA/logs/<account>.log`.
 
+## Local AI models
+
+Transcription (Whisper) and AI voices (Kokoro) run on the server, for free, no credits used. The setup script downloads their models once into `HUB_DATA/shared-cache/models` (about 165 MB, [scripts/preload-models.mjs](../scripts/preload-models.mjs)), so studios only read them.
+
+When the website starts, it opens what it put in the shared cache to the studios' group. If a studio still can't write where a model goes, it uses its own cache instead.
+
 ## Isolation
 
 With `HUB_ISOLATE=1`, which the setup script turns on, each studio runs as its own system user: 200000 and up, one per account, in the `cutroom-studios` group. Even a studio that was broken into can't reach anyone else.

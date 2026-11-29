@@ -318,6 +318,7 @@ const MetadataSection: React.FC = () => {
 
 const UploadSection: React.FC = () => {
   const project = useStudio((s) => s.project!);
+  const hosted = useStudio((s) => Boolean(s.system?.hosted));
   const openSettings = useStudio((s) => s.openSettings);
   const [status, setStatus] = useState<{ hasClient: boolean; connected: boolean; channelTitle: string } | null>(null);
   const done = project.renders.filter((r) => r.kind === 'video' && r.status === 'done' && r.file);
@@ -336,6 +337,13 @@ const UploadSection: React.FC = () => {
   }, [done, renderId]);
 
   if (!status) return <Spinner className="text-dim" />;
+  if (!status.hasClient && hosted) {
+    return (
+      <div className="text-xs leading-relaxed text-muted">
+        Uploading straight from the website is coming soon. For now, download the MP4 above and upload it in YouTube Studio, with the details from this tab.
+      </div>
+    );
+  }
   if (!status.hasClient) {
     return (
       <div className="text-xs leading-relaxed text-muted">
