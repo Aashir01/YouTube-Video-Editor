@@ -1,5 +1,5 @@
 /**
- * Cutroom Cloud settings, from the environment or a .env.cloud next to the app (kept apart from the
+ * Taraash Cloud settings, from the environment or a .env.cloud next to the app (kept apart from the
  * app's own .env, so the operator's upstream key never becomes the app's provider by accident).
  *
  *   CLOUD_PORT                 port to listen on (default 8787)
@@ -11,9 +11,13 @@
  *   CLOUD_MODELS               a JSON file that replaces the built-in model catalog
  *   CREDIT_USD                 what one credit is worth in upstream cost (default 0.001)
  *   CLOUD_MARKUP               multiplier over upstream cost (default 1.15: fees and free credits)
- *   SIGNUP_CREDITS             one-time gift for new accounts (default 300)
+ *   SIGNUP_CREDITS             one-time gift for new accounts (default 100)
  *   FREE_MONTHLY_CREDITS       free plan's monthly top-up (default 50)
  *   CREATOR_MONTHLY_CREDITS    Creator plan's monthly credits (default 2000)
+ *   FREE_DAILY_BUDGET_USD      most the free plan may cost you in a day, everyone together (default 1;
+ *                              0 turns free AI off, "unlimited" removes the cap). Paying accounts never wait.
+ *   VERIFY_EMAIL               free credits only after the email is confirmed: auto (default: on when
+ *                              email can be sent, RESEND_API_KEY or MAIL_LOG_FILE), on, off
  *   SIGNUPS_PER_IP_PER_DAY     abuse limit (default 3)
  *   REFERRAL_INVITEE_CREDITS   extra gift for signing up with an invite code (default 100)
  *   REFERRAL_ACTIVE_CREDITS    for the inviter, once the friend has used REFERRAL_ACTIVE_AFTER credits (default 300 after 100)
@@ -21,9 +25,9 @@
  *   REFERRAL_MONTHLY_CAP       most activity rewards an inviter gets a month (default 10)
  *   CHECKOUT_URL_<PRODUCT>     payment link per product, e.g. CHECKOUT_URL_CREATOR_MONTH
  *   TRUST_PROXY                set when behind a reverse proxy (client IPs from X-Forwarded-For)
- *   PUBLIC_WEB_URL             the website (password reset links go there), e.g. https://cutroom.example.com
+ *   PUBLIC_WEB_URL             the website (password reset links go there), e.g. https://taraash.example.com
  *   RESEND_API_KEY             send email with Resend (password resets)
- *   MAIL_FROM                  the sender, e.g. "Cutroom <no-reply@example.com>" (a domain verified in Resend)
+ *   MAIL_FROM                  the sender, e.g. "Taraash <no-reply@example.com>" (a domain verified in Resend)
  *   ALERT_EMAIL                where to send problems on our side (OpenRouter out of credit, a bad key)
  *   MAIL_LOG_FILE              write emails to this file instead (tests, or before email is set up)
  *   CONTACT_URL                where to ask for a manual top-up (WhatsApp, email) until checkout links exist
@@ -59,6 +63,10 @@ export interface CloudConfig {
   freeMonthlyCredits: number;
   creatorMonthlyCredits: number;
   signupsPerIpPerDay: number;
+  /** most the free plan may cost upstream per UTC day, all accounts together (Infinity: no cap) */
+  freeDailyBudgetUsd: number;
+  /** hold free credits until the email is confirmed */
+  verifyEmail: boolean;
   referral: { invitee: number; active: number; activeAfter: number; purchase: number; monthlyCap: number };
   /** read the client address from X-Forwarded-For (behind a reverse proxy) */
   trustProxy: boolean;
@@ -83,10 +91,17 @@ export const loadCloudConfig = (env: NodeJS.ProcessEnv = process.env): CloudConf
   modelsFile: env.CLOUD_MODELS || undefined,
   creditUsd: num('CREDIT_USD', 0.001),
   markup: num('CLOUD_MARKUP', 1.15),
-  signupCredits: num('SIGNUP_CREDITS', 300),
+  signupCredits: num('SIGNUP_CREDITS', 100),
   freeMonthlyCredits: num('FREE_MONTHLY_CREDITS', 50),
   creatorMonthlyCredits: num('CREATOR_MONTHLY_CREDITS', 2000),
   signupsPerIpPerDay: num('SIGNUPS_PER_IP_PER_DAY', 3),
+  freeDailyBudgetUsd: /^(unlimited|none|off|no)$/i.test(env.FREE_DAILY_BUDGET_USD?.trim() ?? '') ? Infinity : Math.max(0, num('FREE_DAILY_BUDGET_USD', 1)),
+  verifyEmail: (() => {
+    const v = (env.VERIFY_EMAIL ?? 'auto').trim().toLowerCase();
+    if (/^(1|on|true|yes)$/.test(v)) return true;
+    if (/^(0|off|false|no)$/.test(v)) return false;
+    return Boolean(env.RESEND_API_KEY || env.MAIL_LOG_FILE);
+  })(),
   referral: {
     invitee: num('REFERRAL_INVITEE_CREDITS', 100),
     active: num('REFERRAL_ACTIVE_CREDITS', 300),
@@ -104,7 +119,7 @@ export const loadCloudConfig = (env: NodeJS.ProcessEnv = process.env): CloudConf
   contactUrl: env.CONTACT_URL || '',
   publicWebUrl: (env.PUBLIC_WEB_URL || '').replace(/\/+$/, ''),
   resendApiKey: env.RESEND_API_KEY || '',
-  mailFrom: env.MAIL_FROM || 'Cutroom <onboarding@resend.dev>',
+  mailFrom: env.MAIL_FROM || 'Taraash <onboarding@resend.dev>',
   mailLogFile: env.MAIL_LOG_FILE || '',
   alertEmail: env.ALERT_EMAIL || '',
 });

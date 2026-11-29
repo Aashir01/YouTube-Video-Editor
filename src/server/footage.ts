@@ -56,7 +56,7 @@ export const stabilize = (projectId: string, clipId: string, strength: Stabilize
         const scale = `scale=${ctx.size.w}:${ctx.size.h}`;
         if (await hasVidstab()) {
           // two passes: measure the shake, then smooth the camera path (zooming just enough to hide the edges)
-          const trf = path.join(os.tmpdir(), `cutroom-${uid('stab')}.trf`);
+          const trf = path.join(os.tmpdir(), `taraash-${uid('stab')}.trf`);
           try {
             await encode(ctx, `${scale},vidstabdetect=shakiness=6:accuracy=15:result=${filterPath(trf)}`, null, 0, 0.4);
             await encode(ctx, `${scale},vidstabtransform=input=${filterPath(trf)}:smoothing=${STABILIZE_STRENGTH[strength]}:optzoom=1:interpol=bicubic,unsharp=5:5:0.6:3:3:0.3`, ctx.out, 0.4, 1);

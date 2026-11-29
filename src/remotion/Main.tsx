@@ -122,7 +122,7 @@ const Watermark: React.FC = () => {
   );
 };
 
-/** The free Cutroom AI plan: a small "Made with Cutroom" badge over the last seconds. */
+/** The free Taraash AI plan: a small "Made with Taraash" badge over the last seconds. */
 const MadeWith: React.FC = () => {
   const frame = useCurrentFrame();
   const { durationInFrames, fps } = useVideoConfig();
@@ -160,7 +160,7 @@ const MadeWith: React.FC = () => {
           <path d="M8 5v14l11-7z" />
         </svg>
       </span>
-      Made with Cutroom
+      Made with Taraash
     </div>
   );
 };

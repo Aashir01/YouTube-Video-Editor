@@ -36,7 +36,7 @@ export interface SystemInfo {
   providers: { id: string; name: string; type: string; hasKey: boolean }[];
   dataDir: string;
   appRoot: string;
-  /** running on the Cutroom website (no MCP, website sign-in) */
+  /** running on the Taraash website (no MCP, website sign-in) */
   hosted?: boolean;
   node: string;
   platform: string;
@@ -55,6 +55,10 @@ export interface CloudAccount {
   premium: boolean;
   referralCode: string;
   referrals?: { invited: number; active: number; earned: number };
+  /** the email is confirmed (until then the free credits wait) */
+  verified?: boolean;
+  /** free credits that arrive when the email is confirmed */
+  pendingCredits?: number;
 }
 
 export interface CloudModelInfo {
@@ -71,12 +75,14 @@ export interface CloudStatus {
   email: string;
   account?: CloudAccount;
   models: CloudModelInfo[];
-  /** Cutroom AI runs the Director (main or fast model) */
+  /** Taraash AI runs the Director (main or fast model) */
   inUse: boolean;
   main?: { providerId: string; model: string };
   fast?: { providerId: string; model: string };
   offline?: boolean;
   error?: string;
+  /** the person's own free Gemini key */
+  gemini?: { keyUrl: string; connected: boolean; inUse: boolean; model: string };
 }
 
 export interface CloudUsage {
@@ -87,6 +93,8 @@ export interface CloudUsage {
 export interface CloudPlans {
   creditUsd: number;
   signupCredits: number;
+  /** free credits wait until the email is confirmed */
+  verifyEmail?: boolean;
   referral?: { invitee: number; active: number; activeAfter: number; purchase: number; monthlyCap: number };
   plans: { id: string; name: string; monthlyCredits: number; premium: boolean }[];
   products: { id: string; name: string; price: string; kind: 'plan' | 'pack'; months?: number; credits?: number; note: string; checkoutUrl: string | null }[];
@@ -170,6 +178,10 @@ export const api = {
   cloudSignIn: (kind: 'signup' | 'login', body: { email: string; password: string; name?: string; referral?: string; use?: boolean }) => send<CloudStatus>('POST', `/api/cloud/${kind}`, body),
   cloudLogout: () => send<CloudStatus>('POST', '/api/cloud/logout'),
   cloudUse: (body: { main?: string; fast?: string } = {}) => send<CloudStatus>('POST', '/api/cloud/use', body),
+  cloudVerify: (code: string) => send<CloudStatus>('POST', '/api/cloud/verify', { code }),
+  cloudResendCode: () => send<{ ok: boolean; verified: boolean; message: string }>('POST', '/api/cloud/verify/resend'),
+  connectGemini: (key: string) => send<CloudStatus & { connected: { main: string; fast: string } }>('POST', '/api/cloud/gemini', { key }),
+  disconnectGemini: () => send<CloudStatus>('DELETE', '/api/cloud/gemini'),
   cloudUsage: () => get<CloudUsage>('/api/cloud/usage'),
   cloudPlans: () => get<CloudPlans>('/api/cloud/plans'),
   projects: () => get<ProjectSummary[]>('/api/projects'),

@@ -154,7 +154,7 @@ const RenderSection: React.FC = () => {
       </p>
       {output === 'video' && freePlan && (
         <p className="-mt-1 text-[11px] leading-snug text-dim" data-testid="made-with-note">
-          Free Cutroom AI plan: the video ends with a small “Made with Cutroom” badge.{' '}
+          Free Taraash AI plan: the video ends with a small “Made with Taraash” badge.{' '}
           <button className="font-semibold text-accent-2-ink hover:underline" onClick={() => useStudio.getState().openSettings('cloud')}>
             Creator removes it
           </button>

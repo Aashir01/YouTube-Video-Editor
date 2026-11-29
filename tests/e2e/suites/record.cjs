@@ -20,7 +20,7 @@ const waitFor = async (fn, ms = 60000) => {
   const { page, shot, finish } = await launch('record');
   await page.goto(`${BASE}/?project=${pid}`, { waitUntil: 'load' });
   await page.locator('[data-clip-id="vid"]').waitFor({ timeout: 20000 });
-  await page.evaluate(() => window.cutroom.seek(2));
+  await page.evaluate(() => window.taraash.seek(2));
 
   // --- voiceover from the Audio panel
   await page.getByRole('button', { name: /^Audio$/ }).click();

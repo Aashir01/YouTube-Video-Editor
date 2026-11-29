@@ -29,7 +29,7 @@ const valueAt = (keys, t) => {
   await page.waitForTimeout(600);
   const inspect = (id) =>
     page.evaluate((x) => {
-      const s = window.cutroom.store.getState();
+      const s = window.taraash.store.getState();
       s.select([x]);
       s.setRightTab('inspector');
     }, id);
@@ -81,7 +81,7 @@ const valueAt = (keys, t) => {
   const lx = clips(p).find((c) => c.id === 'label').keyframes?.x;
   const err = [1, 4, 8].map((t) => Math.abs(valueAt(lx, t) - faceX(t)));
   check(/following the face/.test(followToast) && err.every((e) => e < 0.03), `the label stays above the face (errors ${err.map((e) => e.toFixed(3)).join(', ')})`);
-  await page.evaluate(() => window.cutroom.seek(7));
+  await page.evaluate(() => window.taraash.seek(7));
   await page.waitForTimeout(500);
   await shot('02-label-follows');
 
@@ -97,7 +97,7 @@ const valueAt = (keys, t) => {
   check(/what is under it/.test(under.text) && centers.every((c, i) => Math.abs(c - faceX([2, 5, 8][i])) < 0.03), `the box tracks what is under it (centers ${centers.map((c) => c.toFixed(3)).join(', ')})`);
 
   // 4) the Graphics panel adds a blur box on the Blur track, and it can be dragged on the canvas
-  await page.evaluate(() => window.cutroom.seek(2));
+  await page.evaluate(() => window.taraash.seek(2));
   await shot('03a-before-graphics');
   await page.getByRole('button', { name: 'Graphics', exact: true }).click();
   await page.getByRole('button', { name: /Blur box/ }).click();

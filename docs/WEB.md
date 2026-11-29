@@ -1,19 +1,19 @@
-# The Cutroom website
+# The Taraash website
 
-People use Cutroom in their browser: they create an account and work in their own private studio. That studio is the same editor as the desktop app, with the Director already signed in to Cutroom AI. Nothing to install.
+People use Taraash in their browser: they create an account and work in their own private studio. That studio is the same editor as the desktop app, with the Director already signed in to Taraash AI. Nothing to install.
 
 ```
 browser ─ https ─▶ Caddy ─▶ web hub (src/hub, :8080) ──▶ studio of person A (127.0.0.1:random)
                               │  sign-up / sign-in       ──▶ studio of person B
                               │  session cookie            (started on demand, stopped when idle)
                               ▼
-                       Cutroom Cloud (:8787): accounts, credits, AI gateway
+                       Taraash Cloud (:8787): accounts, credits, AI gateway
 ```
 
-- **The hub** shows the sign-up page, which is also the landing page. Accounts are Cutroom Cloud accounts.
+- **The hub** shows the sign-up page, which is also the landing page. Accounts are Taraash Cloud accounts. A new account then lands on `/verify` to enter the 6-digit code from its email (that's when the free credits arrive); it can skip that and enter the code later in Settings. The link in the email works too, even on another device.
   - **Sessions:** after sign-in the browser holds only a random session id, in an HttpOnly, SameSite cookie. The person's Cloud token stays on the server.
   - **Passing traffic through:** every other request goes to that person's studio, including live updates, uploads and video seeking.
-- **A studio** is the normal app in website mode (`CUTROOM_HOSTED=1`). It has its own data folder (`HUB_DATA/users/<account>/data`) and listens only on 127.0.0.1.
+- **A studio** is the normal app in website mode (`TARAASH_HOSTED=1`). It has its own data folder (`HUB_DATA/users/<account>/data`) and listens only on 127.0.0.1.
   - **Start and stop:** it starts on first use, in a second or two. It stops after `HUB_IDLE_MINUTES` without use, unless it is rendering, running the Director or working on a job.
   - **Shared caches:** studios share the render bundle and AI models (`HUB_DATA/shared-cache`), so only the first render ever bundles.
 - **Website mode** changes four things:
@@ -24,7 +24,7 @@ browser ─ https ─▶ Caddy ─▶ web hub (src/hub, :8080) ──▶ studio 
 
 ## Deploy
 
-The website runs on the same server as Cutroom Cloud.
+The website runs on the same server as Taraash Cloud.
 
 1. Point a domain at the server, for example `cutroom.aashirnoman.dev`, with an A record.
 2. Run, as root:
@@ -48,7 +48,7 @@ Run it again to update. Open studios restart.
 
 | | Default | |
 |---|---|---|
-| `CLOUD_URL` | `http://127.0.0.1:8787` | Cutroom Cloud on the same server; the hub passes each visitor's address on for its sign-up limits |
+| `CLOUD_URL` | `http://127.0.0.1:8787` | Taraash Cloud on the same server; the hub passes each visitor's address on for its sign-up limits |
 | `HUB_MAX_APPS` | 40 | studios running at once; when full, the one unused longest (and not busy) stops |
 | `HUB_IDLE_MINUTES` | 20 | stop a studio this long after its last use (an open tab counts as use) |
 | `STORAGE_FREE_MB` / `STORAGE_CREATOR_MB` | 3000 / 30000 | storage per person, by plan (read when the studio starts) |
@@ -58,7 +58,7 @@ Run it again to update. Open studios restart.
 | `HUB_ISOLATE` | off (on from the setup script) | run each studio as its own system user |
 | `HUB_UID_BASE`, `HUB_STUDIO_GID` | 200000, 200000 | the studios' system user ids and their group |
 | `YOUTUBE_API_KEY` | | a Data API key every studio's idea radar may use (one shared daily quota) |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Cutroom's Google sign-in, so people connect YouTube in one click (see below) |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | | Taraash's Google sign-in, so people connect YouTube in one click (see below) |
 | `CONTACT_EMAIL` | | shown on the Privacy and Terms pages |
 
 **Sizing:** an idle studio uses about 150–300 MB. Rendering is CPU-bound and shared between everyone, so with 4 vCPU only a few renders run quickly at the same time.
@@ -84,17 +84,17 @@ With `HUB_ISOLATE=1`, which the setup script turns on, each studio runs as its o
 - **A secret per studio:** the hub sends a secret with every request it passes on, and a studio refuses requests without it. Another studio, or a page rendering in a browser, can't talk to it on 127.0.0.1. Its own render browser gets media with the secret as a key.
 - **Shared caches:** studios share only `HUB_DATA/shared-cache` (the render bundle and AI models), through their group.
 - **What the hub may do:** the hub service runs as `cutroom` with just `CAP_SETUID CAP_SETGID CAP_CHOWN CAP_KILL`. That is enough to start each studio as its own user, hand it its folder, and stop it, and nothing more.
-- **The sign-in:** a studio's Cutroom AI sign-in is handed to it when it starts. The studio writes it into its own settings, so the hub never touches a person's files.
+- **The sign-in:** a studio's Taraash AI sign-in is handed to it when it starts. The studio writes it into its own settings, so the hub never touches a person's files.
 
-## YouTube uploads (Cutroom's Google sign-in)
+## YouTube uploads (Taraash's Google sign-in)
 
 With a Google OAuth client set on the website, Settings → YouTube is a single **Connect your YouTube channel** button. People sign in with Google, pick their channel, and can then upload or schedule from Export or the Shorts autopilot. Without one, the section asks each person for their own Google project, as in the desktop app.
 
 **Setting it up** (in [Google Cloud Console](https://console.cloud.google.com/), about 20 minutes):
 
-1. **Project:** create a project, for example "Cutroom". Under **APIs & Services → Library**, enable **YouTube Data API v3**.
+1. **Project:** create a project, for example "Taraash". Under **APIs & Services → Library**, enable **YouTube Data API v3**.
 2. **Branding** (Google Auth Platform → Branding):
-   - app name **Cutroom**, a support email and a logo;
+   - app name **Taraash**, a support email and a logo;
    - home page `https://cutroom.aashirnoman.dev`;
    - privacy policy `https://cutroom.aashirnoman.dev/privacy`;
    - terms `https://cutroom.aashirnoman.dev/terms`;

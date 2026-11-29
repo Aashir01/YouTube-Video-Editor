@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// End-to-end tests in a real browser: starts Cutroom on a temporary data folder next to a scripted
+// End-to-end tests in a real browser: starts Taraash on a temporary data folder next to a scripted
 // AI model, runs the suites one after another and prints a summary.
 //
 //   npm run test:e2e                     all suites
@@ -7,7 +7,7 @@
 //   npm run test:e2e -- --keep           keep the temporary data folder for inspection
 //
 // Needs FFmpeg (for the fixtures) and Playwright's Chromium (`npx playwright install chromium`).
-// Set CUTROOM_E2E_CHROME to use another Chrome/Chromium binary.
+// Set TARAASH_E2E_CHROME to use another Chrome/Chromium binary.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
@@ -56,14 +56,14 @@ const fixtures = path.join(here, '.fixtures');
 if (spawnSync(process.execPath, [path.join(here, 'fixtures.mjs'), fixtures], { stdio: 'inherit' }).status !== 0) process.exit(1);
 
 // 2) a throwaway data folder: no automatic transcription (it would download speech models)
-const data = fs.mkdtempSync(path.join(os.tmpdir(), 'cutroom-e2e-'));
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'taraash-e2e-'));
 fs.chmodSync(data, 0o711); // website studios (their own users) reach their folders inside
 fs.writeFileSync(path.join(data, 'settings.json'), JSON.stringify({ speech: { autoTranscribe: false } }, null, 2));
 const out = path.join(here, '.out');
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 
-// 3) the scripted model, Cutroom Cloud (accounts and credits, billing the scripted model) and the app
+// 3) the scripted model, Taraash Cloud (accounts and credits, billing the scripted model) and the app
 const [port, llmPort, cloudPort, hubPort] = [await freePort(), await freePort(), await freePort(), await freePort()];
 const hubBase = `http://127.0.0.1:${hubPort}`;
 const cloudBase = `http://127.0.0.1:${cloudPort}`;
@@ -76,7 +76,7 @@ children.push(llm);
 const cloudLog = fs.openSync(path.join(out, 'cloud.log'), 'a');
 const cloud = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', path.join(root, 'src', 'cloud', 'main.ts')], {
   cwd: root,
-  env: { ...process.env, CLOUD_PORT: String(cloudPort), CLOUD_HOST: '127.0.0.1', CLOUD_DB: path.join(data, 'cloud', 'cloud.db'), OPENROUTER_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, OPENROUTER_API_KEY: 'fake-upstream-key', ADMIN_TOKEN: ADMIN, CONTACT_URL: 'https://example.com/top-up', SIGNUPS_PER_IP_PER_DAY: '50', PUBLIC_WEB_URL: hubBase, MAIL_LOG_FILE: path.join(out, 'mail.log') },
+  env: { ...process.env, CLOUD_PORT: String(cloudPort), CLOUD_HOST: '127.0.0.1', CLOUD_DB: path.join(data, 'cloud', 'cloud.db'), OPENROUTER_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, OPENROUTER_API_KEY: 'fake-upstream-key', ADMIN_TOKEN: ADMIN, CONTACT_URL: 'https://example.com/top-up', SIGNUPS_PER_IP_PER_DAY: '50', PUBLIC_WEB_URL: hubBase, MAIL_LOG_FILE: path.join(out, 'mail.log'), SIGNUP_CREDITS: '300' },
   stdio: ['ignore', cloudLog, cloudLog],
 });
 children.push(cloud);
@@ -105,12 +105,13 @@ const hub = spawn(hubBin, hubArgs, {
     HUB_IDLE_MINUTES: '30',
     // each studio as its own system user (the runner is root here; on a server the hub gets the capabilities)
     ...(process.getuid?.() === 0 ? { HUB_ISOLATE: '1', HOME: path.join(data, 'web') } : {}),
-    // Cutroom's Google sign-in for YouTube, against the scripted Google
-    GOOGLE_CLIENT_ID: 'cutroom-web-client',
-    GOOGLE_CLIENT_SECRET: 'cutroom-web-secret',
-    CUTROOM_GOOGLE_AUTH_URL: `http://127.0.0.1:${llmPort}/o/oauth2/v2/auth`,
-    CUTROOM_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth`,
-    CUTROOM_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`,
+    // Taraash's Google sign-in for YouTube, against the scripted Google
+    GOOGLE_CLIENT_ID: 'taraash-web-client',
+    GOOGLE_CLIENT_SECRET: 'taraash-web-secret',
+    TARAASH_GOOGLE_AUTH_URL: `http://127.0.0.1:${llmPort}/o/oauth2/v2/auth`,
+    TARAASH_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth`,
+    TARAASH_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`,
+    TARAASH_GEMINI_API_BASE: `http://127.0.0.1:${llmPort}/gemini`,
   },
   stdio: ['ignore', hubLog, hubLog],
 });
@@ -120,7 +121,7 @@ const server = spawn(process.execPath, [path.join(root, 'bin', 'director.mjs'), 
   cwd: root,
   // OpenAI voices (and any other OpenAI SDK call) go to the scripted model too, never to the real API,
   // and so does YouTube publishing
-  env: { ...process.env, DIRECTOR_DATA_DIR: data, OPENAI_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, CUTROOM_CLOUD_URL: cloudBase, CUTROOM_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`, CUTROOM_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth` },
+  env: { ...process.env, DIRECTOR_DATA_DIR: data, OPENAI_BASE_URL: `http://127.0.0.1:${llmPort}/v1`, TARAASH_CLOUD_URL: cloudBase, TARAASH_YOUTUBE_API_BASE: `http://127.0.0.1:${llmPort}`, TARAASH_GOOGLE_OAUTH_BASE: `http://127.0.0.1:${llmPort}/oauth`, TARAASH_GEMINI_API_BASE: `http://127.0.0.1:${llmPort}/gemini` },
   stdio: ['ignore', serverLog, serverLog],
 });
 children.push(server);
@@ -134,9 +135,9 @@ process.on('SIGINT', () => {
 
 let exitCode = 0;
 try {
-  console.log(`Starting Cutroom on ${base} (data: ${data})…`);
+  console.log(`Starting Taraash on ${base} (data: ${data})…`);
   if (!(await waitHealthy(`${base}/api/health`, 180_000))) throw new Error(`The app did not start; see ${path.join(out, 'server.log')}`);
-  if (!(await waitHealthy(`${cloudBase}/v1/health`, 60_000))) throw new Error(`Cutroom Cloud did not start; see ${path.join(out, 'cloud.log')}`);
+  if (!(await waitHealthy(`${cloudBase}/v1/health`, 60_000))) throw new Error(`Taraash Cloud did not start; see ${path.join(out, 'cloud.log')}`);
   if (!(await waitHealthy(`${hubBase}/hub/health`, 60_000))) throw new Error(`The website hub did not start; see ${path.join(out, 'hub.log')}`);
 
   // 4) the suites, one after another
@@ -151,16 +152,16 @@ try {
       stdio: ['ignore', 'pipe', 'inherit'],
       env: {
         ...process.env,
-        CUTROOM_E2E_BASE: base,
-        CUTROOM_E2E_FIXTURES: fixtures,
-        CUTROOM_E2E_OUT: path.join(out, name),
-        CUTROOM_E2E_DATA: data,
-        CUTROOM_E2E_LLM: `http://127.0.0.1:${llmPort}/v1`,
-        CUTROOM_E2E_LLM_LOG: llmLog,
-        CUTROOM_E2E_CLOUD: cloudBase,
-        CUTROOM_E2E_ADMIN: ADMIN,
-        CUTROOM_E2E_HUB: hubBase,
-        CUTROOM_E2E_MAIL: path.join(out, 'mail.log'),
+        TARAASH_E2E_BASE: base,
+        TARAASH_E2E_FIXTURES: fixtures,
+        TARAASH_E2E_OUT: path.join(out, name),
+        TARAASH_E2E_DATA: data,
+        TARAASH_E2E_LLM: `http://127.0.0.1:${llmPort}/v1`,
+        TARAASH_E2E_LLM_LOG: llmLog,
+        TARAASH_E2E_CLOUD: cloudBase,
+        TARAASH_E2E_ADMIN: ADMIN,
+        TARAASH_E2E_HUB: hubBase,
+        TARAASH_E2E_MAIL: path.join(out, 'mail.log'),
       },
     });
     process.stdout.write(r.stdout ?? '');

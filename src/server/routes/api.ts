@@ -55,7 +55,7 @@ api.onError((err, c) => {
 // Health & system
 // ---------------------------------------------------------------------------
 
-api.get('/health', (c) => c.json({ ok: true, name: 'Cutroom', time: new Date().toISOString() }));
+api.get('/health', (c) => c.json({ ok: true, name: 'Taraash', time: new Date().toISOString() }));
 
 /** For the web hub: is anything running that stopping this app would cut short? */
 api.get('/hosted/status', async (c) => {

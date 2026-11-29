@@ -1,14 +1,14 @@
-# Cutroom: run `docker compose up -d`, then open http://localhost:3333
-name: cutroom
+# Taraash: run `docker compose up -d`, then open http://localhost:3333
+name: taraash
 services:
-  cutroom:
+  taraash:
     build: .
-    image: cutroom:latest
+    image: taraash:latest
     ports:
       # only this computer can open it; use "3333:3333" to share it on your network (it has no login)
       - "127.0.0.1:3333:3333"
     volumes:
-      - cutroom-data:/data
+      - taraash-data:/data
     env_file:
       # optional: API keys such as OPENAI_API_KEY or GEMINI_API_KEY (see .env.example)
       - path: .env
@@ -18,4 +18,4 @@ services:
     restart: unless-stopped
 
 volumes:
-  cutroom-data:
+  taraash-data:

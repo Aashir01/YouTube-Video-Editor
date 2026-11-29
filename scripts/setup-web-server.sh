@@ -1,17 +1,17 @@
 #!/usr/bin/env bash
-# The Cutroom website (sign-in + one private studio per person) on the server that already runs
-# Cutroom Cloud (see setup-cloud-server.sh). Run as root:
-#   curl -fsSL https://raw.githubusercontent.com/Aashir01/YouTube-Video-Editor/main/scripts/setup-web-server.sh | WEB_DOMAIN=cutroom.example.com bash
+# The Taraash website (sign-in + one private studio per person) on the server that already runs
+# Taraash Cloud (see setup-cloud-server.sh). Run as root:
+#   curl -fsSL https://raw.githubusercontent.com/Aashir01/YouTube-Video-Editor/main/scripts/setup-web-server.sh | WEB_DOMAIN=taraash.example.com bash
 # WEB_DOMAIN needs an A record pointing at this server. Safe to run again: it updates and restarts
 # (studios that are open restart too).
 #   BRANCH=...      install another branch (default main)
-#   APP_DIR=...     where the code is (default /home/cutroom/app, shared with Cutroom Cloud)
+#   APP_DIR=...     where the code is (default /home/cutroom/app, shared with Taraash Cloud)
 set -euo pipefail
-WEB_DOMAIN="${WEB_DOMAIN:?Set WEB_DOMAIN, e.g. WEB_DOMAIN=cutroom.example.com}"
+WEB_DOMAIN="${WEB_DOMAIN:?Set WEB_DOMAIN, e.g. WEB_DOMAIN=taraash.example.com}"
 BRANCH="${BRANCH:-main}"
 APP_DIR="${APP_DIR:-/home/cutroom/app}"
 WEB_DATA=/home/cutroom/web
-echo "Setting up the Cutroom website at https://$WEB_DOMAIN (branch $BRANCH)"
+echo "Setting up the Taraash website at https://$WEB_DOMAIN (branch $BRANCH)"
 
 echo "== 1/7 Video tools: FFmpeg, fonts, and what the render browser needs"
 export DEBIAN_FRONTEND=noninteractive
@@ -87,7 +87,7 @@ echo "== 5/7 Keep it running (systemd), memory capped below the server's"
 MEM_MB=$(awk '/MemTotal/ {print int($2/1024*0.85)}' /proc/meminfo)
 cat > /etc/systemd/system/cutroom-web.service <<EOF
 [Unit]
-Description=Cutroom website (sign-in and studios)
+Description=Taraash website (sign-in and studios)
 After=network.target cutroom-cloud.service
 
 [Service]
@@ -110,7 +110,7 @@ EOF
 systemctl daemon-reload
 systemctl enable cutroom-web
 systemctl restart cutroom-web
-# Cutroom Cloud runs from the same code: restart it on the new version too
+# Taraash Cloud runs from the same code: restart it on the new version too
 systemctl list-unit-files cutroom-cloud.service >/dev/null 2>&1 && systemctl restart cutroom-cloud || true
 
 echo "== 6/7 HTTPS for $WEB_DOMAIN (Caddy; the Cloud site is kept)"
@@ -128,7 +128,7 @@ systemctl reload caddy || systemctl restart caddy
 echo "== Nightly backups (accounts, sessions, projects; 7 days, root only)"
 install -m 755 "$APP_DIR/scripts/backup-cutroom.sh" /usr/local/sbin/cutroom-backup
 cat > /etc/cron.d/cutroom-backup <<EOF
-# Cutroom: nightly backup to /var/backups/cutroom (see scripts/backup-cutroom.sh)
+# Taraash: nightly backup to /var/backups/cutroom (see scripts/backup-cutroom.sh)
 30 3 * * * root HUB_DATA=$WEB_DATA /usr/local/sbin/cutroom-backup >> /var/log/cutroom-backup.log 2>&1
 EOF
 # the older per-user backup from setup-cloud-server.sh made copies other users could read: replaced
@@ -137,7 +137,7 @@ EOF
 echo "== 7/7 Check"
 for i in $(seq 1 30); do curl -fs 127.0.0.1:8080/hub/health >/dev/null && break; sleep 1; done
 echo "Website: $(curl -s 127.0.0.1:8080/hub/health || echo 'not answering yet: journalctl -u cutroom-web -n 50')"
-echo "Cloud:   $(curl -s 127.0.0.1:8787/v1/health || echo 'not answering: is Cutroom Cloud running on this server?')"
+echo "Cloud:   $(curl -s 127.0.0.1:8787/v1/health || echo 'not answering: is Taraash Cloud running on this server?')"
 echo
 echo "Open https://$WEB_DOMAIN and create an account."
 echo "Optional: a YouTube Data API key in $APP_DIR/.env.hub (YOUTUBE_API_KEY) gives every studio the idea radar; then: systemctl restart cutroom-web"

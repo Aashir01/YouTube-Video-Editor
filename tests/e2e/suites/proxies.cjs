@@ -28,7 +28,7 @@ const { BASE, api, post, put, upload, waitReady, waitFor, ops, getProject, check
   await page.goto(`${BASE}/?project=${pid}`, { waitUntil: 'load' });
   await page.locator('[data-clip-id="v"]').waitFor({ timeout: 20000 });
   const playing = async (t) => {
-    await page.evaluate((x) => window.cutroom.seek(x), t);
+    await page.evaluate((x) => window.taraash.seek(x), t);
     await page.waitForTimeout(1200);
     return page.evaluate(() => {
       const v = [...document.querySelectorAll('video')].find((x) => x.offsetParent !== null) ?? document.querySelector('video');

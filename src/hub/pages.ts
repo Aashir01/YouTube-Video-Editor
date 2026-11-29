@@ -30,7 +30,7 @@ button { width:100%; margin-top:16px; padding: 11px; border:0; border-radius: 10
 `;
 
 const page = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title><meta name="description" content="Cutroom: an AI video editor for YouTube creators. Edit, caption, make Shorts and publish, with an AI Director.">
+<title>${esc(title)}</title><meta name="description" content="Taraash: an AI video editor for YouTube creators. Edit, caption, make Shorts and publish, with an AI Director.">
 <style>${STYLE}</style></head><body>${body}</body></html>`;
 
 const LOGO = `<span class="logo"><svg viewBox="0 0 24 24" width="18" height="18" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span>`;
@@ -40,10 +40,10 @@ export const authPage = (opts: { mode: 'signup' | 'login'; error?: string; email
   const hidden = opts.next ? `<input type="hidden" name="next" value="${esc(opts.next)}">` : '';
   const q = (m: string) => `/${m}${opts.invite ? `?invite=${encodeURIComponent(opts.invite)}` : ''}`;
   return page(
-    signup ? 'Cutroom: create your free account' : 'Cutroom: sign in',
+    signup ? 'Taraash: create your free account' : 'Taraash: sign in',
     `<main class="wrap">
   <section>
-    <div class="brand">${LOGO} Cutroom</div>
+    <div class="brand">${LOGO} Taraash</div>
     <h1>Edit YouTube videos with an <span>AI Director</span></h1>
     <p class="lead">Describe the video you want. The Director scripts, cuts, captions, adds music and graphics, finds your best Shorts and gets it ready for YouTube. Right here in your browser.</p>
     <ul class="feats">
@@ -72,7 +72,7 @@ export const authPage = (opts: { mode: 'signup' | 'login'; error?: string; email
 };
 
 const smallCard = (title: string, inner: string) =>
-  page(`Cutroom: ${title}`, `<main class="wrap" style="grid-template-columns:1fr;max-width:480px"><section class="card"><div class="brand">${LOGO} Cutroom</div><h1 style="font-size:26px">${esc(title)}</h1>${inner}</section></main>`);
+  page(`Taraash: ${title}`, `<main class="wrap" style="grid-template-columns:1fr;max-width:480px"><section class="card"><div class="brand">${LOGO} Taraash</div><h1 style="font-size:26px">${esc(title)}</h1>${inner}</section></main>`);
 
 export const forgotPage = (opts: { email?: string; error?: string } = {}) =>
   smallCard(
@@ -93,6 +93,17 @@ ${opts.error ? `<div class="err" role="alert">${esc(opts.error)}</div>` : ''}<bu
 <div class="note">This signs you out on your other devices.</div>`,
   );
 
+export const verifyPage = (opts: { email: string; credits?: number; error?: string; info?: string; next?: string }) =>
+  smallCard(
+    'Confirm your email',
+    `<p class="lead" style="font-size:14px">We sent a 6-digit code to <b>${esc(opts.email)}</b>. Enter it to get your ${opts.credits ? `${opts.credits} ` : ''}free AI credits. Check your spam folder if it isn't in your inbox.</p>
+<form method="post" action="/verify"><input type="hidden" name="email" value="${esc(opts.email)}">${opts.next ? `<input type="hidden" name="next" value="${esc(opts.next)}">` : ''}
+<label for="code">Code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required style="font-size:22px;letter-spacing:8px;text-align:center;font-family:monospace">
+${opts.error ? `<div class="err" role="alert">${esc(opts.error)}</div>` : ''}${opts.info ? `<div class="note" role="status" style="color:#a3a9bb">${esc(opts.info)}</div>` : ''}<button type="submit">Confirm and get my credits</button></form>
+<form method="post" action="/verify/resend"><input type="hidden" name="email" value="${esc(opts.email)}"><button type="submit" style="background:rgba(255,255,255,.08);box-shadow:none;margin-top:10px">Send a new code</button></form>
+<div class="note"><a href="${esc(opts.next ?? '/')}" style="color:#c7beff">Skip for now and open my studio</a></div>`,
+  );
+
 /**
  * The Privacy Policy and Terms pages Google asks for before approving the YouTube sign-in. These
  * are starting points to review (ideally with a lawyer); put your own HTML in HUB_DATA/privacy.html
@@ -103,26 +114,26 @@ export const legalPage = (kind: 'privacy' | 'terms', site: string, contact: stri
   const body =
     custom ??
     (kind === 'privacy'
-      ? `<p>Cutroom (“we”) runs the Cutroom website at ${esc(site)}, an AI video editor. This policy says what we collect and why.</p>
+      ? `<p>Taraash (“we”) runs the Taraash website at ${esc(site)}, an AI video editor. This policy says what we collect and why.</p>
 <h2>What we keep</h2><ul>
 <li><b>Your account:</b> your email, name (if you give one) and a hashed password.</li>
 <li><b>Your projects:</b> the media you upload and the projects, renders and settings you make, stored on our server so you can edit them. Only your account can open them.</li>
 <li><b>AI use:</b> for each AI request, the model, the number of tokens and the cost, to charge credits. The content of your requests is sent to the AI provider that answers it (through OpenRouter) and is not kept by us beyond your project.</li>
 <li><b>Payments:</b> what you bought and when. Card or wallet details are handled by the payment provider, not us.</li></ul>
 <h2>Google and YouTube</h2>
-<p>If you connect your YouTube channel, Cutroom asks Google for permission to upload videos to your channel, to read your channel's name, and to add captions to the videos you upload. Cutroom uses this access only when you ask it to upload or schedule a video. We store the access Google gives us (a refresh token) on our server so uploads work later; you can remove it any time with Disconnect in Settings → YouTube, or at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
-<p>Cutroom's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Cutroom uses the YouTube API Services; by connecting YouTube you also agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's use of data is described in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. We do not sell this data, use it for advertising, or let people read it.</p>
+<p>If you connect your YouTube channel, Taraash asks Google for permission to upload videos to your channel, to read your channel's name, and to add captions to the videos you upload. Taraash uses this access only when you ask it to upload or schedule a video. We store the access Google gives us (a refresh token) on our server so uploads work later; you can remove it any time with Disconnect in Settings → YouTube, or at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+<p>Taraash's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. Taraash uses the YouTube API Services; by connecting YouTube you also agree to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>, and Google's use of data is described in the <a href="https://policies.google.com/privacy">Google Privacy Policy</a>. We do not sell this data, use it for advertising, or let people read it.</p>
 <h2>Deleting your data</h2><p>Ask us at ${esc(contact)} to delete your account and everything in it; we do it within 30 days (backups roll over within a further 30).</p>
 <h2>Contact</h2><p>${esc(contact)}</p>`
-      : `<p>By using Cutroom at ${esc(site)} you agree to these terms.</p>
+      : `<p>By using Taraash at ${esc(site)} you agree to these terms.</p>
 <h2>Your content</h2><p>You keep all rights to what you upload and make. You give us only the permission needed to store and process it to provide the service. Only upload what you have the right to use.</p>
-<h2>Acceptable use</h2><p>Don't use Cutroom for anything illegal, to infringe others' rights, to make spam, or to try to break or overload the service. We may suspend accounts that do.</p>
+<h2>Acceptable use</h2><p>Don't use Taraash for anything illegal, to infringe others' rights, to make spam, or to try to break or overload the service. We may suspend accounts that do.</p>
 <h2>AI credits and payments</h2><p>Free credits are a gift and may change. Bought credits don't expire; plans renew only when you pay again. AI output can be wrong: check what you publish.</p>
-<h2>YouTube</h2><p>Uploading to YouTube through Cutroom is subject to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.</p>
-<h2>The service</h2><p>Cutroom is provided as it is, without warranties. We aren't liable for lost data or indirect damages; keep copies of important work. We may change these terms and will say so on this page.</p>
+<h2>YouTube</h2><p>Uploading to YouTube through Taraash is subject to the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>.</p>
+<h2>The service</h2><p>Taraash is provided as it is, without warranties. We aren't liable for lost data or indirect damages; keep copies of important work. We may change these terms and will say so on this page.</p>
 <h2>Contact</h2><p>${esc(contact)}</p>`);
-  return page(`Cutroom: ${title}`, `<main class="wrap" style="display:block;max-width:760px;min-height:0"><div class="brand">${LOGO} Cutroom</div><h1 style="font-size:32px">${title}</h1><div class="lead" style="max-width:none">${body}</div><p class="foot"><a href="/" style="color:#c7beff">Cutroom</a> · <a href="/privacy" style="color:#c7beff">Privacy</a> · <a href="/terms" style="color:#c7beff">Terms</a></p></main>`);
+  return page(`Taraash: ${title}`, `<main class="wrap" style="display:block;max-width:760px;min-height:0"><div class="brand">${LOGO} Taraash</div><h1 style="font-size:32px">${title}</h1><div class="lead" style="max-width:none">${body}</div><p class="foot"><a href="/" style="color:#c7beff">Taraash</a> · <a href="/privacy" style="color:#c7beff">Privacy</a> · <a href="/terms" style="color:#c7beff">Terms</a></p></main>`);
 };
 
 export const messagePage = (title: string, text: string, link?: { href: string; label: string }) =>
-  page(`Cutroom: ${title}`, `<main class="wrap" style="grid-template-columns:1fr;max-width:560px"><section class="card"><div class="brand">${LOGO} Cutroom</div><h1 style="font-size:28px">${esc(title)}</h1><p class="lead">${esc(text)}</p>${link ? `<p><a href="${esc(link.href)}" style="color:#c7beff">${esc(link.label)}</a></p>` : ''}</section></main>`);
+  page(`Taraash: ${title}`, `<main class="wrap" style="grid-template-columns:1fr;max-width:560px"><section class="card"><div class="brand">${LOGO} Taraash</div><h1 style="font-size:28px">${esc(title)}</h1><p class="lead">${esc(text)}</p>${link ? `<p><a href="${esc(link.href)}" style="color:#c7beff">${esc(link.label)}</a></p>` : ''}</section></main>`);

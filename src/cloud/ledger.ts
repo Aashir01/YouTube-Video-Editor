@@ -32,6 +32,8 @@ export interface UserRow {
   disabled: number;
   rewarded_active: number;
   rewarded_purchase: number;
+  /** the email was confirmed (accounts from before verification existed count as confirmed) */
+  verified: number;
 }
 
 export interface Account {
@@ -51,6 +53,10 @@ export interface Account {
   referralCode: string;
   referrals: { invited: number; active: number; earned: number };
   createdAt: number;
+  /** the email is confirmed; until then the free credits wait */
+  verified: boolean;
+  /** free credits that arrive when the email is confirmed */
+  pendingCredits: number;
 }
 
 export interface UsageEntry {
@@ -160,6 +166,22 @@ CREATE TABLE IF NOT EXISTS resets (
   ip TEXT
 );
 CREATE INDEX IF NOT EXISTS resets_user ON resets(user_id, created_at);
+CREATE TABLE IF NOT EXISTS verify_codes (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  hash TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  tries INTEGER NOT NULL DEFAULT 0,
+  used INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS verify_codes_user ON verify_codes(user_id, created_at);
+-- what free-plan AI cost upstream each UTC day, everyone together (the daily budget)
+CREATE TABLE IF NOT EXISTS free_spend (
+  day TEXT PRIMARY KEY,
+  usd REAL NOT NULL DEFAULT 0,
+  requests INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS purchases (
   ref TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id),
@@ -183,6 +205,8 @@ export class Ledger {
     this.db.exec(SCHEMA);
     const cols = new Set((this.db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((c) => c.name));
     for (const c of ['rewarded_active', 'rewarded_purchase']) if (!cols.has(c)) this.db.exec(`ALTER TABLE users ADD COLUMN ${c} INTEGER NOT NULL DEFAULT 0`);
+    // accounts made before email verification existed keep their credits
+    if (!cols.has('verified')) this.db.exec('ALTER TABLE users ADD COLUMN verified INTEGER NOT NULL DEFAULT 1');
     this.plans = plansOf(cfg);
   }
 
@@ -239,10 +263,15 @@ export class Ledger {
     while (addMonths(start, 1) <= now) start = addMonths(start, 1);
     if (start !== u.period_start || changed) {
       u.period_start = start;
-      const allowance = this.plans[u.plan].monthlyCredits;
+      const allowance = this.allowance(u);
       this.write(u, { monthly: allowance - u.monthly }, { kind: 'monthly', note: `${this.plans[u.plan].name} plan: monthly credits` });
     }
     return u;
+  }
+
+  /** The monthly credits an account gets: none on the free plan until the email is confirmed. */
+  private allowance(u: UserRow) {
+    return u.plan === 'free' && !u.verified ? 0 : this.plans[u.plan].monthlyCredits;
   }
 
   private fresh(id: string): UserRow {
@@ -277,14 +306,97 @@ export class Ledger {
       let code = '';
       do code = crypto.randomBytes(5).toString('hex').toUpperCase().slice(0, 8);
       while (this.db.prepare('SELECT 1 FROM users WHERE referral_code = ?').get(code));
+      const verified = this.cfg.verifyEmail ? 0 : 1;
       this.db
-        .prepare('INSERT INTO users (id, email, name, pass, plan, period_start, created_at, signup_ip, referral_code, referred_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, email, (input.name ?? '').trim().slice(0, 80), pass, 'free', now, now, input.ip ?? null, code, referrer?.id ?? null);
+        .prepare('INSERT INTO users (id, email, name, pass, plan, period_start, created_at, signup_ip, referral_code, referred_by, verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, email, (input.name ?? '').trim().slice(0, 80), pass, 'free', now, now, input.ip ?? null, code, referrer?.id ?? null, verified);
       const u = this.row(id)!;
-      const invited = referrer ? this.cfg.referral.invitee : 0;
-      this.write(u, { monthly: this.plans.free.monthlyCredits, bonus: this.cfg.signupCredits + invited }, { kind: 'signup', note: invited ? `Welcome credits (+${invited} for joining with an invite)` : 'Welcome credits' });
-      return { token: this.newToken(id, input.device ?? ''), account: this.toAccount(u) };
+      if (verified) this.giveWelcome(u);
+      else this.write(u, {}, { kind: 'signup', note: `Account created: confirm your email to get ${this.welcomeCredits(u)} free credits` });
+      return { token: this.newToken(id, input.device ?? ''), account: this.toAccount(u), verifyCode: verified ? undefined : this.newVerifyCode(id) };
     });
+  }
+
+  /** What confirming the email (or signing up, without verification) gives. */
+  private welcomeCredits(u: UserRow) {
+    return this.cfg.signupCredits + (u.referred_by ? this.cfg.referral.invitee : 0) + (u.plan === 'free' ? this.plans.free.monthlyCredits : 0);
+  }
+
+  private giveWelcome(u: UserRow, confirmed = false) {
+    const invited = u.referred_by ? this.cfg.referral.invitee : 0;
+    const note = `Welcome credits${invited ? ` (+${invited} for joining with an invite)` : ''}${confirmed ? ', email confirmed' : ''}`;
+    this.write(u, { monthly: this.allowance(u) - u.monthly, bonus: this.cfg.signupCredits + invited }, { kind: 'signup', note });
+  }
+
+  private newVerifyCode(userId: string) {
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+    this.db.prepare('INSERT INTO verify_codes (user_id, hash, created_at, expires_at) VALUES (?, ?, ?, ?)').run(userId, sha256(`${userId}:${code}`), this.now(), this.now() + DAY);
+    return code;
+  }
+
+  /**
+   * A new email confirmation code for a signed-in account (null when it is confirmed already).
+   * At most 5 an hour.
+   */
+  resendVerifyCode(id: string): { code: string; email: string; name: string } | null {
+    const u = this.row(id);
+    if (!u) throw new CloudError(404, 'not_found', 'No such account');
+    if (u.verified) return null;
+    const n = Number((this.db.prepare('SELECT COUNT(*) AS n FROM verify_codes WHERE user_id = ? AND created_at > ?').get(id, this.now() - 3_600_000) as { n: number }).n);
+    if (n >= 5) throw new CloudError(429, 'too_many_codes', 'Too many codes asked for; check your inbox (and spam), or try again in an hour');
+    return { code: this.newVerifyCode(id), email: u.email, name: u.name };
+  }
+
+  /**
+   * Confirm an email with the 6-digit code sent to it: the free credits arrive. Each code allows 5
+   * tries and lasts a day; confirming twice is fine.
+   */
+  verifyEmail(email: string, code: string) {
+    const wrong = new CloudError(400, 'bad_code', 'That code is not right, or it expired. Check the latest email, or ask for a new code.');
+    const r = this.tx(() => {
+      const u = this.db.prepare('SELECT * FROM users WHERE email = ?').get(normalizeEmail(email)) as unknown as UserRow | undefined;
+      if (!u) return wrong;
+      if (u.verified) return this.toAccount(this.refreshRow(u));
+      const c = this.db.prepare('SELECT id, hash, expires_at, tries FROM verify_codes WHERE user_id = ? AND used = 0 ORDER BY id DESC LIMIT 1').get(u.id) as { id: number; hash: string; expires_at: number; tries: number } | undefined;
+      if (!c || c.expires_at < this.now()) return wrong;
+      if (c.tries >= 5) return new CloudError(429, 'too_many_tries', 'Too many wrong codes; ask for a new one');
+      const given = code.replace(/\D/g, '');
+      if (given.length !== 6 || sha256(`${u.id}:${given}`) !== c.hash) {
+        // counted (the transaction commits: an error is returned, not thrown)
+        this.db.prepare('UPDATE verify_codes SET tries = tries + 1 WHERE id = ?').run(c.id);
+        return wrong;
+      }
+      this.db.prepare('UPDATE verify_codes SET used = 1 WHERE user_id = ?').run(u.id);
+      this.db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(u.id);
+      u.verified = 1;
+      this.refreshRow(u);
+      this.giveWelcome(u, true);
+      return this.toAccount(u);
+    });
+    if (r instanceof CloudError) throw r;
+    return r;
+  }
+
+  // -- the free plan's daily budget ---------------------------------------------
+
+  private today() {
+    return new Date(this.now()).toISOString().slice(0, 10);
+  }
+
+  /** When today's free budget starts again (the next UTC midnight). */
+  freeBudgetResetsAt() {
+    const d = new Date(this.now());
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1);
+  }
+
+  /** What free-plan AI cost upstream today, all accounts together. */
+  freeSpentToday(): { usd: number; requests: number } {
+    const r = this.db.prepare('SELECT usd, requests FROM free_spend WHERE day = ?').get(this.today()) as { usd: number; requests: number } | undefined;
+    return { usd: Number(r?.usd ?? 0), requests: Number(r?.requests ?? 0) };
+  }
+
+  addFreeSpend(usd: number) {
+    this.db.prepare('INSERT INTO free_spend (day, usd, requests) VALUES (?, ?, 1) ON CONFLICT(day) DO UPDATE SET usd = usd + excluded.usd, requests = requests + 1').run(this.today(), Math.max(0, usd));
   }
 
   login(input: { email: string; password: string; device?: string }) {
@@ -354,12 +466,14 @@ export class Ledger {
       planName: plan.name,
       planUntil: u.plan_until,
       renewsAt: addMonths(u.period_start, 1),
-      monthlyAllowance: plan.monthlyCredits,
+      monthlyAllowance: this.allowance(u) || plan.monthlyCredits,
       credits: { total: u.monthly + u.bonus + u.extra, monthly: u.monthly, bonus: u.bonus, extra: u.extra },
       premium: plan.premium || u.extra > 0,
       referralCode: u.referral_code,
       referrals: this.referralStats(u.id),
       createdAt: u.created_at,
+      verified: Boolean(u.verified),
+      pendingCredits: u.verified ? 0 : this.welcomeCredits(u),
     };
   }
 
@@ -389,7 +503,7 @@ export class Ledger {
     u[col] = 1;
     this.refreshRow(referrer);
     const amount = event === 'active' ? this.cfg.referral.active : this.cfg.referral.purchase;
-    if (amount > 0) this.write(referrer, { bonus: amount }, { kind: 'referral', note: event === 'active' ? `Invite used Cutroom AI: ${u.email.replace(/^(.).*(@.*)$/, '$1…$2')}` : `Invite bought a plan or credits: ${u.email.replace(/^(.).*(@.*)$/, '$1…$2')}` });
+    if (amount > 0) this.write(referrer, { bonus: amount }, { kind: 'referral', note: event === 'active' ? `Invite used Taraash AI: ${u.email.replace(/^(.).*(@.*)$/, '$1…$2')}` : `Invite bought a plan or credits: ${u.email.replace(/^(.).*(@.*)$/, '$1…$2')}` });
   }
 
   account(id: string): Account {
@@ -513,6 +627,18 @@ export class Ledger {
   stats(since = this.now() - 30 * DAY) {
     const users = this.db.prepare("SELECT COUNT(*) AS n, SUM(plan != 'free') AS paid FROM users").get() as { n: number; paid: number | null };
     const use = this.db.prepare("SELECT COALESCE(-SUM(delta), 0) AS credits, COALESCE(SUM(cost_usd), 0) AS cost, COUNT(*) AS n, COUNT(DISTINCT user_id) AS active FROM ledger WHERE kind = 'charge' AND at >= ?").get(since) as { credits: number; cost: number; n: number; active: number };
-    return { users: Number(users.n), paidUsers: Number(users.paid ?? 0), since, activeUsers: Number(use.active), requests: Number(use.n), creditsSpent: Number(use.credits), upstreamCostUsd: Number(use.cost) };
+    const free = this.freeSpentToday();
+    const unverified = this.db.prepare('SELECT COUNT(*) AS n FROM users WHERE verified = 0').get() as { n: number };
+    return {
+      users: Number(users.n),
+      paidUsers: Number(users.paid ?? 0),
+      unverifiedUsers: Number(unverified.n),
+      since,
+      activeUsers: Number(use.active),
+      requests: Number(use.n),
+      creditsSpent: Number(use.credits),
+      upstreamCostUsd: Number(use.cost),
+      freeToday: { spentUsd: Math.round(free.usd * 1e4) / 1e4, requests: free.requests, budgetUsd: Number.isFinite(this.cfg.freeDailyBudgetUsd) ? this.cfg.freeDailyBudgetUsd : null, resetsAt: this.freeBudgetResetsAt() },
+    };
   }
 }

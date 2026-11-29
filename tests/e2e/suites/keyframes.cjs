@@ -21,7 +21,7 @@ const { BASE, api, post, upload, waitReady, ops, getProject, clips, check, launc
   await page.locator('[data-clip-box="pip"]').waitFor({ timeout: 20000 });
   await page.waitForTimeout(800);
   const seek = async (t) => {
-    await page.evaluate((x) => window.cutroom.seek(x), t);
+    await page.evaluate((x) => window.taraash.seek(x), t);
     await page.waitForTimeout(450);
   };
   const pipLeft = async () => {
@@ -32,7 +32,7 @@ const { BASE, api, post, upload, waitReady, ops, getProject, clips, check, launc
 
   // 1) ◆ next to X starts an animation at the playhead
   await page.evaluate(() => {
-    const s = window.cutroom.store.getState();
+    const s = window.taraash.store.getState();
     s.select(['pip']);
     s.setRightTab('inspector');
   });
@@ -102,7 +102,7 @@ const { BASE, api, post, upload, waitReady, ops, getProject, clips, check, launc
   check(c.keyframes['box.x'].length === 2, 'one Ctrl+Z undoes the canvas keyframe');
 
   // 7) preset on the text: Fade in, and the rendered opacity follows the ease-out curve
-  await page.evaluate(() => window.cutroom.store.getState().select(['txt']));
+  await page.evaluate(() => window.taraash.store.getState().select(['txt']));
   await page.waitForTimeout(300);
   await page.getByRole('button', { name: /^Animation/ }).click();
   await page.getByRole('button', { name: 'Fade in', exact: true }).click();

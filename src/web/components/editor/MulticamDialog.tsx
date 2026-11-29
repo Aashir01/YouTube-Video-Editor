@@ -9,7 +9,7 @@ import { cn, errorText, formatClock } from '../../lib/utils';
 import { Field, Modal, Segmented, SelectField, Spinner } from '../ui';
 
 /**
- * Multicam: pick the cameras (and microphones) of one recording. Cutroom lines them up by their
+ * Multicam: pick the cameras (and microphones) of one recording. Taraash lines them up by their
  * sound and cuts to whoever is talking; any cut can be switched later with 1–9 or the clip menu.
  */
 const SourceRow: React.FC<{ asset: Asset; projectId: string; order: number; onToggle: () => void; icon: React.ReactNode }> = ({ asset, projectId, order, onToggle, icon }) => (

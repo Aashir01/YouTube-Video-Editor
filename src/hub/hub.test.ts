@@ -9,7 +9,7 @@ import { loadHubConfig } from './config';
 import { createHub } from './server';
 import { Sessions } from './sessions';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cutroom-hub-test-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'taraash-hub-test-'));
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 describe('sessions', () => {
@@ -47,10 +47,10 @@ describe('shared cache', () => {
 });
 
 describe('studio settings', () => {
-  it('signs the studio in to Cutroom AI and keeps what the person chose', () => {
+  it('signs the studio in to Taraash AI and keeps what the person chose', () => {
     let s = applyHostedAccount({}, { token: 'crk_a', email: 'a@example.com', plan: 'free', renderConcurrency: 2, youtubeApiKey: 'yt-shared' });
     expect(s.cloud).toMatchObject({ token: 'crk_a', plan: 'free', url: '' });
-    expect(s.llm.main).toEqual({ providerId: 'cutroom', model: 'auto' });
+    expect(s.llm.main).toEqual({ providerId: 'taraash', model: 'auto' });
     expect(s.render.concurrency).toBe(2);
     expect(s.keys.youtube).toBe('yt-shared');
     // later starts: a new token, the person's own model choice and MCP servers off
@@ -73,7 +73,7 @@ describe('the website', () => {
 
   beforeAll(async () => {
     studio = http.createServer((req, res) => {
-      seen.push({ url: req.url, cookie: req.headers.cookie, xff: String(req.headers['x-forwarded-for'] ?? ''), secret: String(req.headers['x-cutroom-studio'] ?? '') });
+      seen.push({ url: req.url, cookie: req.headers.cookie, xff: String(req.headers['x-forwarded-for'] ?? ''), secret: String(req.headers['x-taraash-studio'] ?? '') });
       if (req.url === '/api/projects/p/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream' });
         res.write('data: {"type":"hello"}\n\n');
@@ -89,7 +89,12 @@ describe('the website', () => {
       const body = JSON.parse(String(init.body ?? '{}'));
       if (url.endsWith('/account/signup') || url.endsWith('/account/login')) {
         if (body.password !== 'correct horse') return new Response(JSON.stringify({ error: { message: 'Wrong email or password' } }), { status: 401 });
-        return new Response(JSON.stringify({ token: 'crk_tok', account: { id: 'u_abc', email: body.email } }));
+        const fresh = url.endsWith('/account/signup');
+        return new Response(JSON.stringify({ token: 'crk_tok', account: { id: fresh ? 'u_new' : 'u_abc', email: body.email, ...(fresh ? { verified: false, pendingCredits: 150 } : {}) } }));
+      }
+      if (url.endsWith('/account/verify')) {
+        if (body.code !== '123456') return new Response(JSON.stringify({ error: { message: 'That code is not right' } }), { status: 400 });
+        return new Response(JSON.stringify({ email: body.email, verified: true, credits: { total: 150 } }));
       }
       return new Response('{}', { status: 404 });
     }) as typeof fetch;
@@ -132,7 +137,7 @@ describe('the website', () => {
     expect(r.status).toBe(303);
     expect(r.headers.get('location')).toBe('/?project=p1');
     const cookie = r.headers.get('set-cookie')!;
-    expect(cookie).toMatch(/^cutroom_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Lax/);
+    expect(cookie).toMatch(/^taraash_session=[\w-]{40,}; Path=\/; HttpOnly; SameSite=Lax/);
     const c = cookie.split(';')[0]!;
     const api = await (await fetch(`${base}/api/projects?x=1`, { headers: { cookie: c } })).json();
     expect(api).toEqual({ studio: true, url: '/api/projects?x=1' });
@@ -158,5 +163,17 @@ describe('the website', () => {
     const out = await fetch(`${base}/logout`, { headers: { cookie: c }, redirect: 'manual' });
     expect(out.headers.get('location')).toBe('/login');
     expect((await fetch(`${base}/api/projects`, { headers: { cookie: c } })).status).toBe(401);
+  });
+
+  it('asks a new account for the emailed code first, and confirms from the link too', async () => {
+    const r = await fetch(`${base}/signup`, form({ email: 'new@example.com', password: 'correct horse' }));
+    expect(r.status).toBe(303);
+    expect(r.headers.get('location')).toBe('/verify?email=new%40example.com&credits=150');
+    const page = await (await fetch(`${base}${r.headers.get('location')}`)).text();
+    expect(page).toMatch(/6-digit code to <b>new@example.com<\/b>.*150 free AI credits/s);
+    expect(await (await fetch(`${base}/verify`, form({ email: 'new@example.com', code: '000000' }))).text()).toMatch(/That code is not right/);
+    expect(await (await fetch(`${base}/verify`, form({ email: 'new@example.com', code: '123456' }))).text()).toMatch(/Email confirmed.*150 free AI credits/s);
+    // the link in the email works without signing in
+    expect(await (await fetch(`${base}/verify?email=new%40example.com&code=123456`)).text()).toMatch(/Email confirmed/);
   });
 });

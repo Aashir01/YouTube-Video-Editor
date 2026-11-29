@@ -5,7 +5,7 @@ import { loadCloudConfig } from './config';
 import { creditsFor, estimateInputTokens } from './gateway';
 import { addMonths, Ledger } from './ledger';
 
-const cfg = { ...loadCloudConfig({}), signupCredits: 300, freeMonthlyCredits: 50, creatorMonthlyCredits: 2000, markup: 1.15, creditUsd: 0.001, adminToken: 'admin-secret', upstreamKey: 'k', upstreamUrl: 'http://upstream.test/v1', signupsPerIpPerDay: 3 };
+const cfg = { ...loadCloudConfig({}), signupCredits: 300, freeMonthlyCredits: 50, creatorMonthlyCredits: 2000, markup: 1.15, creditUsd: 0.001, adminToken: 'admin-secret', upstreamKey: 'k', upstreamUrl: 'http://upstream.test/v1', signupsPerIpPerDay: 3, freeDailyBudgetUsd: Infinity, verifyEmail: false };
 
 const clock = (start = Date.UTC(2026, 0, 31, 10)) => {
   let t = start;
@@ -179,10 +179,11 @@ const fakeUpstream = (seen: Record<string, unknown>[], opts: { cost?: number } =
     return new Response(text, { headers: { 'Content-Type': 'text/event-stream' } });
   }) as never;
 
-const setup = (opts: { cost?: number; catalog?: CloudModel[] } = {}) => {
-  const ledger = new Ledger(':memory:', cfg);
+const setup = (opts: { cost?: number; catalog?: CloudModel[]; cfg?: Partial<typeof cfg> } = {}) => {
+  const c = { ...cfg, ...opts.cfg };
+  const ledger = new Ledger(':memory:', c);
   const seen: Record<string, unknown>[] = [];
-  const app = createCloudApp({ cfg, ledger, catalog: opts.catalog ?? DEFAULT_MODELS, fetch: fakeUpstream(seen, opts) });
+  const app = createCloudApp({ cfg: c, ledger, catalog: opts.catalog ?? DEFAULT_MODELS, fetch: fakeUpstream(seen, opts) });
   const call = (path: string, body?: unknown, token?: string) =>
     app.request(path, { method: body === undefined ? 'GET' : 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { ledger, seen, call };
@@ -217,7 +218,7 @@ describe('gateway', () => {
     const res = await call('/v1/chat/completions', { model: 'auto-fast', messages: [{ role: 'user', content: 'Hello' }] }, token);
     expect(res.status).toBe(200);
     // (1000 * 0.1 + 200 * 0.4) / 1e6 = 0.00018 USD -> 0.207 credits -> 1
-    expect(res.headers.get('x-cutroom-credits')).toBe('349');
+    expect(res.headers.get('x-taraash-credits')).toBe('349');
   });
 
   it("hides the upstream's own advice when its account is out of credit, and alerts the operator once", async () => {
@@ -230,11 +231,11 @@ describe('gateway', () => {
     const r = await ask();
     expect(r.status).toBe(503);
     const msg = ((await r.json()) as { error: { message: string } }).error.message;
-    expect(msg).toMatch(/Cutroom AI is temporarily unavailable/);
+    expect(msg).toMatch(/Taraash AI is temporarily unavailable/);
     expect(msg).not.toMatch(/openrouter|upgrade/i);
     await ask();
     await new Promise((res) => setTimeout(res, 10));
-    expect(mails.map((m) => m.subject)).toEqual(['Cutroom Cloud: upstream-402']);
+    expect(mails.map((m) => m.subject)).toEqual(['Taraash Cloud: upstream-402']);
     expect(ledger.account(ledger.idByEmail('u@example.com')).credits.total).toBe(350);
   });
 
@@ -250,7 +251,7 @@ describe('gateway', () => {
     ledger.grant(account.id, -350);
     const broke = await call('/v1/chat/completions', { model: 'auto', ...msg }, token);
     expect(broke.status).toBe(402);
-    expect(((await broke.json()) as { error: { message: string } }).error.message).toMatch(/out of Cutroom AI credits/);
+    expect(((await broke.json()) as { error: { message: string } }).error.message).toMatch(/out of Taraash AI credits/);
     // a credit pack brings it back and unlocks Pro models
     ledger.purchase(account.id, 'pack_5');
     expect((await call('/v1/chat/completions', { model: 'anthropic/claude-sonnet-4.5', ...msg }, token)).status).toBe(200);
@@ -264,5 +265,94 @@ describe('gateway', () => {
     expect(((await r.json()) as { account: { plan: string } }).account.plan).toBe('creator');
     const models = (await (await call('/v1/models')).json()) as { data: { id: string; tier: string }[] };
     expect(models.data.find((m) => m.id === 'auto')?.tier).toBe('standard');
+  });
+
+  it("caps what the free plan costs in a day, everyone together, but never makes paying accounts wait", async () => {
+    const { call, ledger } = setup({ cost: 0.3, cfg: { freeDailyBudgetUsd: 0.5, signupCredits: 3000 } });
+    const msg = { model: 'auto', messages: [{ role: 'user', content: 'Hi' }] };
+    const signup = async (email: string) => ((await (await call('/v1/account/signup', { email, password: 'longenough' }, undefined, )).json()) as { token: string; account: { id: string } });
+    const a = await signup('fa@example.com');
+    const b = await signup('fb@example.com');
+    expect((await call('/v1/chat/completions', msg, a.token)).status).toBe(200);
+    expect((await call('/v1/chat/completions', msg, b.token)).status).toBe(200);
+    expect(ledger.freeSpentToday()).toEqual({ usd: 0.6, requests: 2 });
+    // the budget is spent: free accounts wait until tomorrow and hear how to keep going for free
+    const r = await call('/v1/chat/completions', msg, a.token);
+    expect(r.status).toBe(429);
+    const err = ((await r.json()) as { error: { code: string; message: string } }).error;
+    expect(err.code).toBe('free_budget');
+    expect(err.message).toMatch(/free AI is used up.*Gemini key/s);
+    // a paying account goes on, and doesn't count toward the free budget
+    ledger.purchase(b.account.id, 'pack_5');
+    expect((await call('/v1/chat/completions', msg, b.token)).status).toBe(200);
+    expect(ledger.freeSpentToday().requests).toBe(2);
+    const stats = (await (await call('/v1/admin/stats', undefined, 'admin-secret')).json()) as { freeToday: { spentUsd: number; budgetUsd: number } };
+    expect(stats.freeToday).toMatchObject({ spentUsd: 0.6, budgetUsd: 0.5 });
+    // 0 turns free AI off
+    const off = setup({ cfg: { freeDailyBudgetUsd: 0 } });
+    const c = (await (await off.call('/v1/account/signup', { email: 'fc@example.com', password: 'longenough' })).json()) as { token: string };
+    expect((await off.call('/v1/chat/completions', msg, c.token)).status).toBe(429);
+  });
+
+  it('starts the free budget again each UTC day', () => {
+    const c = clock(Date.UTC(2026, 4, 3, 23, 30));
+    const l = new Ledger(':memory:', cfg, c.now);
+    l.addFreeSpend(0.25);
+    expect(l.freeSpentToday().usd).toBe(0.25);
+    expect(l.freeBudgetResetsAt()).toBe(Date.UTC(2026, 4, 4));
+    c.set(Date.UTC(2026, 4, 4, 0, 1));
+    expect(l.freeSpentToday()).toEqual({ usd: 0, requests: 0 });
+  });
+});
+
+describe('email verification', () => {
+  it('holds the free credits until the emailed code is entered', async () => {
+    const vcfg = { ...cfg, verifyEmail: true, publicWebUrl: 'https://web.test' };
+    const ledger = new Ledger(':memory:', vcfg);
+    const sent: { to: string; subject: string; text: string }[] = [];
+    const app = createCloudApp({ cfg: vcfg, ledger, catalog: DEFAULT_MODELS, fetch: fakeUpstream([], { cost: 0.001 }), mail: async (m) => void sent.push(m) });
+    const post = (path: string, body: unknown, token?: string) => app.request(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(body) });
+    const inviter = ledger.signup({ email: 'host@example.com', password: 'longenough' });
+    const r = (await (await post('/v1/account/signup', { email: 'new@example.com', password: 'longenough', referral: inviter.account.referralCode })).json()) as { token: string; verifyCode?: string; account: { verified: boolean; pendingCredits: number; credits: { total: number } } };
+    expect(r.verifyCode).toBeUndefined(); // only ever in the email
+    expect(r.account).toMatchObject({ verified: false, pendingCredits: 300 + 100 + 50, credits: { total: 0 } });
+    expect(sent).toHaveLength(1);
+    const code = /\b(\d{6})\b/.exec(sent[0]!.subject)![1]!;
+    expect(sent[0]!.text).toContain(`https://web.test/verify?email=new%40example.com&code=${code}`);
+
+    // no credits yet: the AI says how to get them
+    const ai = await post('/v1/chat/completions', { model: 'auto', messages: [{ role: 'user', content: 'Hi' }] }, r.token);
+    expect(ai.status).toBe(402);
+    expect(((await ai.json()) as { error: { code: string } }).error.code).toBe('verify_email');
+
+    // wrong codes count; the right one releases the credits, once
+    const wrong = code === '000000' ? '111111' : '000000';
+    expect((await post('/v1/account/verify', { email: 'new@example.com', code: wrong })).status).toBe(400);
+    const ok = (await (await post('/v1/account/verify', { email: 'NEW@example.com', code })).json()) as { verified: boolean; credits: { total: number; monthly: number; bonus: number } };
+    expect(ok).toMatchObject({ verified: true, credits: { total: 450, monthly: 50, bonus: 400 } });
+    expect(((await (await post('/v1/account/verify', { email: 'new@example.com', code })).json()) as { credits: { total: number } }).credits.total).toBe(450);
+    expect((await post('/v1/chat/completions', { model: 'auto', messages: [{ role: 'user', content: 'Hi' }] }, r.token)).status).toBe(200);
+    // already confirmed: no new code
+    expect(((await (await post('/v1/account/verify/resend', {}, r.token)).json()) as { verified: boolean }).verified).toBe(true);
+  });
+
+  it('allows 5 tries a code and 5 codes an hour', () => {
+    const l = new Ledger(':memory:', { ...cfg, verifyEmail: true });
+    const { account, verifyCode } = l.signup({ email: 'slow@example.com', password: 'longenough' });
+    const bad = verifyCode === '123456' ? '654321' : '123456';
+    for (let i = 0; i < 5; i++) expect(() => l.verifyEmail('slow@example.com', bad)).toThrow(/not right/);
+    expect(() => l.verifyEmail('slow@example.com', verifyCode!)).toThrow(/Too many wrong codes/);
+    const fresh = l.resendVerifyCode(account.id)!;
+    expect(l.verifyEmail('slow@example.com', fresh.code).verified).toBe(true);
+    const l2 = new Ledger(':memory:', { ...cfg, verifyEmail: true });
+    const u = l2.signup({ email: 'many@example.com', password: 'longenough' }).account;
+    for (let i = 0; i < 4; i++) l2.resendVerifyCode(u.id);
+    expect(() => l2.resendVerifyCode(u.id)).toThrow(/Too many codes/);
+  });
+
+  it('keeps accounts from before verification existed as they were', () => {
+    const l = new Ledger(':memory:', { ...cfg, verifyEmail: true });
+    l.db.exec("INSERT INTO users (id, email, pass, period_start, created_at, referral_code, monthly, bonus) VALUES ('u_old', 'old@example.com', 'x', 0, 0, 'OLDCODE1', 50, 300)");
+    expect(l.account('u_old')).toMatchObject({ verified: true, pendingCredits: 0 });
   });
 });

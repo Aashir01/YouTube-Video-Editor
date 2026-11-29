@@ -1,5 +1,5 @@
 /**
- * The models Cutroom Cloud offers. Clients send the catalog id; the gateway sends the upstream
+ * The models Taraash Cloud offers. Clients send the catalog id; the gateway sends the upstream
  * (OpenRouter) id, with fallbacks when a route lists more than one. "auto" and "auto-fast" are the
  * defaults the app uses, so the operator can move everyone to a better or cheaper model at once.
  *
@@ -35,7 +35,7 @@ export type CloudModel = z.infer<typeof ModelSchema>;
 export const DEFAULT_MODELS: CloudModel[] = [
   {
     id: 'auto',
-    name: 'Cutroom Auto',
+    name: 'Taraash Auto',
     // most Director steps are text (cached prompts make DeepSeek very cheap); steps with frames go to Gemini
     route: ['deepseek/deepseek-v3.2', 'qwen/qwen3-235b-a22b-2507'],
     visionRoute: ['google/gemini-2.5-flash', 'google/gemini-2.5-flash-lite'],
@@ -47,7 +47,7 @@ export const DEFAULT_MODELS: CloudModel[] = [
   },
   {
     id: 'auto-fast',
-    name: 'Cutroom Fast',
+    name: 'Taraash Fast',
     route: ['google/gemini-2.5-flash-lite', 'deepseek/deepseek-v3.2'],
     tier: 'standard',
     vision: true,

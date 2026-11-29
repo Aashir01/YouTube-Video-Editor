@@ -219,7 +219,7 @@ export const TopBar: React.FC = () => {
       )}
       <div className="flex-1" />
       <button
-        onClick={() => window.dispatchEvent(new CustomEvent('cutroom:palette'))}
+        onClick={() => window.dispatchEvent(new CustomEvent('taraash:palette'))}
         className="mr-1 hidden h-8 w-64 items-center gap-2 rounded-lg border border-line bg-black/25 px-2.5 text-xs text-dim transition-colors hover:border-line-2 hover:text-muted lg:flex"
       >
         <Search className="size-3.5" />

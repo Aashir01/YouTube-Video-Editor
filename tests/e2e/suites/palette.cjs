@@ -15,7 +15,7 @@ const { BASE, post, upload, waitReady, ops, getProject, clips, check, launch, me
   await page.locator('[data-clip-id="vid"]').waitFor({ timeout: 20000 });
   await page.waitForTimeout(800);
   const state = () => page.evaluate(() => {
-    const s = window.cutroom.state();
+    const s = window.taraash.state();
     return { time: s.time, selection: s.selection };
   });
 

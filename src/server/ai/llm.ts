@@ -274,7 +274,7 @@ class OpenAICompatChat implements ChatModel {
     const headers: Record<string, string> = { ...(provider.headers ?? {}) };
     if (baseURL.includes('openrouter.ai')) {
       headers['HTTP-Referer'] ??= 'https://github.com/aashir01/youtube-video-editor';
-      headers['X-Title'] ??= 'Cutroom';
+      headers['X-Title'] ??= 'Taraash';
     }
     this.client = new OpenAI({ apiKey: provider.apiKey || 'not-needed', baseURL, defaultHeaders: headers, maxRetries: 2, timeout: 15 * 60_000 });
     this.vision = VISION_HINT.test(model) || Boolean(provider.visionModels?.includes(model));
@@ -556,7 +556,7 @@ export const listModels = async (provider: ProviderConfig): Promise<string[]> =>
       return out;
     }
     if (provider.type === 'gemini') {
-      const ai = new GoogleGenAI({ apiKey: provider.apiKey });
+      const ai = new GoogleGenAI({ apiKey: provider.apiKey, ...(provider.baseUrl ? { httpOptions: { baseUrl: provider.baseUrl } } : {}) });
       const out: string[] = [];
       const pager = await ai.models.list({ config: { pageSize: 200 } });
       for await (const m of pager) {

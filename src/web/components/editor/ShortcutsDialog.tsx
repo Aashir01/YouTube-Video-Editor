@@ -74,8 +74,8 @@ export const ShortcutsDialog: React.FC = () => {
   const [open, setOpen] = useState(false);
   useEffect(() => {
     const show = () => setOpen(true);
-    window.addEventListener('cutroom:shortcuts', show);
-    return () => window.removeEventListener('cutroom:shortcuts', show);
+    window.addEventListener('taraash:shortcuts', show);
+    return () => window.removeEventListener('taraash:shortcuts', show);
   }, []);
   return (
     <Modal open={open} onOpenChange={setOpen} title="Keyboard shortcuts" description="Work at the speed of a pro editor." className="w-[min(920px,96vw)]">

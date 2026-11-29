@@ -111,7 +111,7 @@ export const Home: React.FC = () => {
       });
 
   useEffect(() => {
-    document.title = 'Cutroom';
+    document.title = 'Taraash';
     void load();
   }, []);
 
@@ -143,7 +143,7 @@ export const Home: React.FC = () => {
       <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.06] bg-[#05060a]/35 px-6 py-3 backdrop-blur-2xl">
         <div className="flex items-center gap-2.5">
           <Logo className="size-8 drop-shadow-[0_4px_14px_rgb(255_90_31/0.35)]" />
-          <span className="text-[17px] font-semibold tracking-[-0.02em]">Cutroom</span>
+          <span className="text-[17px] font-semibold tracking-[-0.02em]">Taraash</span>
           <span className="ml-1 rounded-md border border-line-2 bg-panel-2/80 px-1.5 py-px font-mono text-[10px] font-medium uppercase tracking-wider text-muted">Studio</span>
         </div>
         <div className="flex items-center gap-1">
@@ -162,7 +162,7 @@ export const Home: React.FC = () => {
             </span>
             <div className="min-w-0 flex-1">
               <div className="font-semibold">Turn on the AI Director</div>
-              <div className="text-xs text-muted">Create a free Cutroom AI account for ready-to-use AI credits, or bring your own key (OpenAI, Gemini, Claude, OpenRouter, Groq, DeepSeek, Ollama/LM Studio or any OpenAI-compatible API). You can still edit by hand without one.</div>
+              <div className="text-xs text-muted">Create a free Taraash AI account for ready-to-use AI credits, or bring your own key (OpenAI, Gemini, Claude, OpenRouter, Groq, DeepSeek, Ollama/LM Studio or any OpenAI-compatible API). You can still edit by hand without one.</div>
             </div>
             <button className="btn" onClick={() => openSettings('models')}>
               Use my own key

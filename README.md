@@ -1,4 +1,6 @@
-# Cutroom
+# Taraash
+
+*Taraash* (تراش, तराश) is Urdu and Hindi for carving and shaping: what an editor does to raw footage.
 
 **An agentic, AI-powered video editor for YouTube.** Tell the Director what you want to make. It asks for what it needs (topic, audience, footage, logo, notes), then scripts, edits, animates, captions, mixes, designs the thumbnail and packages the video for YouTube, live on a real timeline you can edit by hand at any moment.
 
@@ -99,7 +101,7 @@ It runs locally as a web app (browser UI + Node server), works with **any LLM** 
 | LLM adapters | Native Anthropic, OpenAI-compatible and Gemini adapters (streaming, tool calls, vision) |
 | UI | React 19, Vite, Tailwind CSS 4, Zustand, Radix |
 | Integrations | MCP server (Streamable HTTP + stdio), MCP client, YouTube Data API |
-| Cutroom Cloud | Accounts, credit ledger and an OpenAI-compatible gateway to OpenRouter (Hono, built-in SQLite), billed by each request's real cost |
+| Taraash Cloud | Accounts, credit ledger and an OpenAI-compatible gateway to OpenRouter (Hono, built-in SQLite), billed by each request's real cost |
 
 The editor UI, the AI agent and MCP clients all edit the **same project document** with the **same operations**, so manual and AI edits behave identically and share one undo history. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
@@ -107,7 +109,7 @@ The editor UI, the AI agent and MCP clients all edit the **same project document
 
 ## Quick start
 
-**On the web:** open the Cutroom website, create an account and start editing in your browser. There's nothing to install, and AI credits are included. To run the website yourself, see [docs/WEB.md](docs/WEB.md).
+**On the web:** open the Taraash website, create an account and start editing in your browser. There's nothing to install, and AI credits are included. To run the website yourself, see [docs/WEB.md](docs/WEB.md).
 
 ### 1. Install and run (pick one)
 
@@ -115,16 +117,16 @@ The editor UI, the AI agent and MCP clients all edit the **same project document
 
 | System | Start it with |
 |---|---|
-| Windows | double-click **`Cutroom.bat`** |
-| macOS | double-click **`Cutroom.command`** (the first time: right-click it, choose **Open**, then **Open**) |
-| Linux | run **`./cutroom.sh`** |
+| Windows | double-click **`Taraash.bat`** |
+| macOS | double-click **`Taraash.command`** (the first time: right-click it, choose **Open**, then **Open**) |
+| Linux | run **`./taraash.sh`** |
 
 The first run sets everything up, which takes a few minutes:
 - **Node.js:** installed if it's missing. Windows uses winget. macOS and Linux get a private, checksum-verified copy inside the folder, with no admin rights needed.
 - **Packages:** the app's packages are installed.
 - **Editor:** the editor is built.
 
-Cutroom then opens in your browser. Later starts take a second; close the window to stop it.
+Taraash then opens in your browser. Later starts take a second; close the window to stop it.
 
 **Docker.** If you have Docker, this is everything:
 
@@ -132,13 +134,13 @@ Cutroom then opens in your browser. Later starts take a second; close the window
 docker compose up -d     # then open http://localhost:3333
 ```
 
-Your projects and settings live in the `cutroom_cutroom-data` volume. API keys can go in a `.env` file next to `docker-compose.yml`, or into Settings. FFmpeg and the render browser come inside the image. By default only your own computer can open it.
+Your projects and settings live in the `taraash_taraash-data` volume. API keys can go in a `.env` file next to `docker-compose.yml`, or into Settings. FFmpeg and the render browser come inside the image. By default only your own computer can open it.
 
 **From source** (for development): Node.js 20.19+ ([nodejs.org](https://nodejs.org)), then:
 
 ```bash
-git clone https://github.com/Aashir01/YouTube-Video-Editor.git cutroom
-cd cutroom
+git clone https://github.com/Aashir01/YouTube-Video-Editor.git taraash
+cd taraash
 npm install
 npm start          # builds the UI on first run, then opens http://localhost:3333
 ```
@@ -151,7 +153,9 @@ npm start          # builds the UI on first run, then opens http://localhost:333
 
 ### 3. Connect an AI model
 
-**No API key?** Open **Settings → Cutroom AI** and create an account. You get free credits (300 to start and 50 more each month), and the Director works right away on low-cost models: DeepSeek and Qwen for text, Gemini Flash when it looks at your footage. When those run out, the **Creator** plan is $3 a month for 2,000 credits a month, or you can buy credit packs that never expire. Credits are charged by what each AI request really costs, and the top bar shows how many are left. Editing, rendering and local voices never cost credits. Invite friends with your code (there's a WhatsApp button): they get 100 extra credits, and you earn credits when they start using it and when they buy. On the Free plan, renders end with a small "Made with Cutroom" badge; Creator removes it. Cutroom AI is served by [Cutroom Cloud](docs/CLOUD.md), a small server in this repository that you can run yourself.
+**No API key?** Open **Settings → Taraash AI** and create an account. Confirm your email with the code we send and you get free credits (100 to start and 50 more each month), and the Director works right away on low-cost models: DeepSeek and Qwen for text, Gemini Flash when it looks at your footage. When those run out, the **Creator** plan is $3 a month for 2,000 credits a month, or you can buy credit packs that never expire. Credits are charged by what each AI request really costs, and the top bar shows how many are left. Editing, rendering and local voices never cost credits. Invite friends with your code (there's a WhatsApp button): they get 100 extra credits, and you earn credits when they start using it and when they buy. On the Free plan, renders end with a small "Made with Taraash" badge; Creator removes it. Taraash AI is served by [Taraash Cloud](docs/CLOUD.md), a small server in this repository that you can run yourself.
+
+**Free forever:** in the same place, connect your own free Google Gemini key (from [Google AI Studio](https://aistudio.google.com/apikey), about a minute). The Director then runs on Gemini Flash without using credits, within Google's free daily limits.
 
 To use your own key instead, open **Settings → AI models**, click a provider, paste a key, press **Fetch** to list its models, then **Test** and **Save**. Pick a strong **main model** (it runs the Director) and a cheap **fast model** (summaries and small tasks).
 
@@ -240,7 +244,7 @@ You can drag media, templates and sounds from the left panel (or files from your
 
 ## Use it from Claude Code, Claude Desktop or Cursor (MCP)
 
-Cutroom is an MCP server with **57 tools**: the Director's 53 non-chat tools plus `list_projects`, `create_project`, `select_project` and `import_file`. It also provides two prompts, `produce_video` and `edit_footage`. Everything an MCP client does shows up live in the open editor.
+Taraash is an MCP server with **57 tools**: the Director's 53 non-chat tools plus `list_projects`, `create_project`, `select_project` and `import_file`. It also provides two prompts, `produce_video` and `edit_footage`. Everything an MCP client does shows up live in the open editor.
 
 **Claude Code** (while the studio is running):
 
@@ -287,7 +291,7 @@ Uploads use your own free Google Cloud project, so videos never pass through any
 1. In [Google Cloud Console](https://console.cloud.google.com/apis/library/youtube.googleapis.com), create a project and enable **YouTube Data API v3**.
 2. On the OAuth consent screen, choose **External** and add your Google account as a test user.
 3. Under Credentials, create an **OAuth client ID** of type **Desktop app**.
-4. In Cutroom → Settings → **YouTube**, paste the client ID and secret, then click **Save & connect channel**.
+4. In Taraash → Settings → **YouTube**, paste the client ID and secret, then click **Save & connect channel**.
 
 **Export → YouTube** uploads the render with the title, description and chapters, plus the tags, category, privacy, thumbnail and SRT captions. You can schedule a publish time. The Director can upload too, but always asks for your approval first. The Shorts tab's **Autopilot** schedules every found Short in one go.
 
@@ -319,7 +323,7 @@ data/skills/                       your own playbooks
 data/cache/                        render bundle, downloaded local models
 ```
 
-With Docker, all of this lives in the `cutroom_cutroom-data` volume (mounted at `/data`).
+With Docker, all of this lives in the `taraash_taraash-data` volume (mounted at `/data`).
 
 Content is sent only to the services you configure: your LLM provider, and optionally TTS, transcription, stock, search, image and YouTube APIs.
 
@@ -340,8 +344,8 @@ npm run dev         # server + Vite with hot reload on http://localhost:3333
 npm test            # unit + integration tests (timeline, ops, keyframes, reframe, agent loop, LLM adapters, MCP, services)
 npm run test:e2e    # browser tests of the whole app (needs FFmpeg + `npx playwright install chromium`; see tests/e2e)
 npm run typecheck
-npm run hub         # the Cutroom website (sign-in + a studio per person) on http://127.0.0.1:8080; see docs/WEB.md
-npm run cloud       # Cutroom Cloud (accounts, credits, AI gateway) on http://localhost:8787; see docs/CLOUD.md
+npm run hub         # the Taraash website (sign-in + a studio per person) on http://127.0.0.1:8080; see docs/WEB.md
+npm run cloud       # Taraash Cloud (accounts, credits, AI gateway) on http://localhost:8787; see docs/CLOUD.md
 npx tsx scripts/template-gallery.ts   # renders every template as stills into dist/gallery
 ```
 
@@ -352,18 +356,18 @@ src/remotion/           the video composition: clips, effects, 28 templates, cap
 src/server/             HTTP API, storage, media pipeline, rendering, services, agent, MCP
 src/server/agent/       Director loop, prompts, skills (Markdown), 56 tools
 src/web/                the editor UI
-src/cloud/              Cutroom Cloud: accounts, credit ledger, model catalog, the AI gateway
-src/hub/                the Cutroom website: sign-in, one studio per person, the proxy
+src/cloud/              Taraash Cloud: accounts, credit ledger, model catalog, the AI gateway
+src/hub/                the Taraash website: sign-in, one studio per person, the proxy
 assets/models/          bundled ONNX models (face detection; person segmentation for background removal)
 tests/e2e/              browser test suites, fixtures and runner
 scripts/                one-off tools (converting the segmentation model to ONNX)
 docs/ARCHITECTURE.md    how it all fits together
-docs/CLOUD.md           running Cutroom Cloud: plans, pricing, models, admin, payments
-docs/WEB.md             running the Cutroom website
+docs/CLOUD.md           running Taraash Cloud: plans, pricing, models, admin, payments
+docs/WEB.md             running the Taraash website
 ```
 
 ## Licensing notes
 
 - **Remotion** has its own license: it's free for individuals and small companies, while larger for-profit organizations need a company license. See <https://www.remotion.dev/license>.
-- Stock media keeps its provider license (Pexels, Pixabay, Openverse/CC). Cutroom stores attribution with each asset and the Director credits sources in the description.
+- Stock media keeps its provider license (Pexels, Pixabay, Openverse/CC). Taraash stores attribution with each asset and the Director credits sources in the description.
 - AI-generated voice and images are subject to your providers' terms.

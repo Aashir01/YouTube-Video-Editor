@@ -212,8 +212,8 @@ const ProjectMedia: React.FC = () => {
 
   useEffect(() => {
     const open = () => fileInput.current?.click();
-    window.addEventListener('cutroom:upload', open);
-    return () => window.removeEventListener('cutroom:upload', open);
+    window.addEventListener('taraash:upload', open);
+    return () => window.removeEventListener('taraash:upload', open);
   }, []);
 
   const importUrl = () => {

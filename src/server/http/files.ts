@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import { HOSTED } from '../hosted';
 
-/** largest single upload: 50 GB locally, CUTROOM_MAX_UPLOAD_MB (default 4 GB) on the website */
-const MAX_UPLOAD_BYTES = HOSTED ? (Number(process.env.CUTROOM_MAX_UPLOAD_MB) || 4096) * 1024 ** 2 : 50 * 1024 ** 3;
+/** largest single upload: 50 GB locally, TARAASH_MAX_UPLOAD_MB (default 4 GB) on the website */
+const MAX_UPLOAD_BYTES = HOSTED ? (Number(process.env.TARAASH_MAX_UPLOAD_MB) || 4096) * 1024 ** 2 : 50 * 1024 ** 3;
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { Readable } from 'node:stream';

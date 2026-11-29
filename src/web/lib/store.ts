@@ -34,7 +34,7 @@ interface StudioStore {
   settingsOpen: boolean;
   settingsSection: SettingsSection;
   refreshSystem: () => Promise<void>;
-  /** Cutroom AI: signed in?, plan and credits */
+  /** Taraash AI: signed in?, plan and credits */
   cloud: CloudStatus | null;
   refreshCloud: () => Promise<void>;
   setCloud: (c: CloudStatus) => void;
