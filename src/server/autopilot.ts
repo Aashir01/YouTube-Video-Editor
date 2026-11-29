@@ -29,7 +29,7 @@ export const readAutopilot = async (projectId: string): Promise<AutopilotState |
   const s = await store.readSideFile<AutopilotState>(projectId, FILE);
   if (s?.status === 'running' && !runs.has(projectId)) {
     s.status = 'stopped';
-    for (const it of s.items) if (['making', 'rendering', 'uploading'].includes(it.status)) Object.assign(it, { status: 'failed', error: 'Interrupted: Cutroom was closed while this Short was in progress', progress: undefined });
+    for (const it of s.items) if (['making', 'rendering', 'uploading'].includes(it.status)) Object.assign(it, { status: 'failed', error: 'Interrupted: Taraash was closed while this Short was in progress', progress: undefined });
     await store.writeSideFile(projectId, FILE, s);
   }
   return s;

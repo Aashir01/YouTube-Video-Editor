@@ -20,7 +20,7 @@ const { BASE, api, post, put, ops, getProject, clips, check, launch, LLM, LLM_LO
   const { page, shot, finish } = await launch('agent');
   await page.goto(`${BASE}/?project=${pid}`, { waitUntil: 'load' });
   await page.locator('[data-clip-id="bg"]').waitFor({ timeout: 20000 });
-  await page.evaluate(() => window.cutroom.store.setState({ range: [1, 4] }));
+  await page.evaluate(() => window.taraash.store.setState({ range: [1, 4] }));
   await page.getByRole('button', { name: /^Director/ }).click();
   const composer = page.getByPlaceholder(/Describe what you want/);
   await composer.click();

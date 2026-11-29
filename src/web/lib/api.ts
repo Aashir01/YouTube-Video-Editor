@@ -36,7 +36,7 @@ export interface SystemInfo {
   providers: { id: string; name: string; type: string; hasKey: boolean }[];
   dataDir: string;
   appRoot: string;
-  /** running on the Cutroom website (no MCP, website sign-in) */
+  /** running on the Taraash website (no MCP, website sign-in) */
   hosted?: boolean;
   node: string;
   platform: string;
@@ -75,7 +75,7 @@ export interface CloudStatus {
   email: string;
   account?: CloudAccount;
   models: CloudModelInfo[];
-  /** Cutroom AI runs the Director (main or fast model) */
+  /** Taraash AI runs the Director (main or fast model) */
   inUse: boolean;
   main?: { providerId: string; model: string };
   fast?: { providerId: string; model: string };

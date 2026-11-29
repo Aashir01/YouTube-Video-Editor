@@ -40,7 +40,7 @@ const rgb = (p) => `rgb(${p.join(',')})`;
   await page.goto(`${BASE}/?project=${pid}`, { waitUntil: 'load' });
   await page.locator('[data-clip-id="th"]').waitFor({ timeout: 20000 });
   await page.evaluate(() => {
-    const s = window.cutroom.store.getState();
+    const s = window.taraash.store.getState();
     s.select(['th']);
     s.setRightTab('inspector');
   });
@@ -56,7 +56,7 @@ const rgb = (p) => `rgb(${p.join(',')})`;
   f = await frameAt(1.5, 'talkhead-after');
   check(isBlue(pixel(f, ...CORNER)), `the wall is gone: the photo below shows through (${rgb(pixel(f, ...CORNER))})`);
   check(isSkin(pixel(f, ...TH_FACE)), `the person stays (${rgb(pixel(f, ...TH_FACE))})`);
-  await page.evaluate(() => window.cutroom.seek(1.5));
+  await page.evaluate(() => window.taraash.seek(1.5));
   await page.waitForTimeout(800);
   await shot('01-person-removed');
 

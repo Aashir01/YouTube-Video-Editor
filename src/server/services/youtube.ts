@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import type { Project } from '../../shared/schema';
-import { getSavedSettings, getSettings, madeWithCutroom, saveSettings } from '../config';
+import { getSavedSettings, getSettings, madeWithTaraash, saveSettings } from '../config';
 import { PRODUCT } from '../../shared/product';
 
 /**
@@ -12,20 +12,20 @@ import { PRODUCT } from '../../shared/product';
  */
 
 // overridable so tests can stand in for Google
-const API = () => (process.env.CUTROOM_YOUTUBE_API_BASE || 'https://www.googleapis.com').replace(/\/+$/, '');
-const OAUTH = () => (process.env.CUTROOM_GOOGLE_OAUTH_BASE || 'https://oauth2.googleapis.com').replace(/\/+$/, '');
+const API = () => (process.env.TARAASH_YOUTUBE_API_BASE || 'https://www.googleapis.com').replace(/\/+$/, '');
+const OAUTH = () => (process.env.TARAASH_GOOGLE_OAUTH_BASE || 'https://oauth2.googleapis.com').replace(/\/+$/, '');
 
-const AUTH_URL = () => process.env.CUTROOM_GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
+const AUTH_URL = () => process.env.TARAASH_GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth';
 
 /**
  * The Google OAuth client: the person's own (Settings → YouTube), or the one the operator gives
- * every studio of the website (CUTROOM_GOOGLE_CLIENT_ID / _SECRET, a "Web application" client).
+ * every studio of the website (TARAASH_GOOGLE_CLIENT_ID / _SECRET, a "Web application" client).
  */
 const oauthClient = (): { id: string; secret: string; builtIn: boolean } | null => {
   const s = getSettings().youtube;
   if (s.clientId && s.clientSecret) return { id: s.clientId, secret: s.clientSecret, builtIn: false };
-  const id = process.env.CUTROOM_GOOGLE_CLIENT_ID;
-  const secret = process.env.CUTROOM_GOOGLE_CLIENT_SECRET;
+  const id = process.env.TARAASH_GOOGLE_CLIENT_ID;
+  const secret = process.env.TARAASH_GOOGLE_CLIENT_SECRET;
   return id && secret ? { id, secret, builtIn: true } : null;
 };
 
@@ -164,7 +164,7 @@ export const videoMetadata = (project: Project, opts: Pick<UploadOptions, 'priva
 export const uploadVideo = async (project: Project, opts: UploadOptions): Promise<{ videoId: string; url: string; warnings: string[] }> => {
   const token = await accessToken();
   const size = (await fsp.stat(opts.videoFile)).size;
-  const meta = videoMetadata(project, { ...opts, madeWith: madeWithCutroom() });
+  const meta = videoMetadata(project, { ...opts, madeWith: madeWithTaraash() });
   const parts = `snippet,status${'localizations' in meta ? ',localizations' : ''}`;
   const init = await fetch(`${API()}/upload/youtube/v3/videos?uploadType=resumable&part=${parts}`, {
     method: 'POST',

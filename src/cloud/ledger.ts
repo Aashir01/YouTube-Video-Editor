@@ -503,7 +503,7 @@ export class Ledger {
     u[col] = 1;
     this.refreshRow(referrer);
     const amount = event === 'active' ? this.cfg.referral.active : this.cfg.referral.purchase;
-    if (amount > 0) this.write(referrer, { bonus: amount }, { kind: 'referral', note: event === 'active' ? `Invite used Cutroom AI: ${u.email.replace(/^(.).*(@.*)$/, '$1…$2')}` : `Invite bought a plan or credits: ${u.email.replace(/^(.).*(@.*)$/, '$1…$2')}` });
+    if (amount > 0) this.write(referrer, { bonus: amount }, { kind: 'referral', note: event === 'active' ? `Invite used Taraash AI: ${u.email.replace(/^(.).*(@.*)$/, '$1…$2')}` : `Invite bought a plan or credits: ${u.email.replace(/^(.).*(@.*)$/, '$1…$2')}` });
   }
 
   account(id: string): Account {

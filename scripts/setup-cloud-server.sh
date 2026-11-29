@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cutroom Cloud (accounts, credits, the AI gateway) on a fresh Ubuntu 24.04 server, with HTTPS.
+# Taraash Cloud (accounts, credits, the AI gateway) on a fresh Ubuntu 24.04 server, with HTTPS.
 # Run as root:
 #   curl -fsSL https://raw.githubusercontent.com/Aashir01/YouTube-Video-Editor/main/scripts/setup-cloud-server.sh | bash
 # With your own domain (its A record pointing at this server):
@@ -10,7 +10,7 @@ if [ -z "${DOMAIN:-}" ]; then
   IP=$(curl -4 -fsS https://api.ipify.org)
   DOMAIN="${IP//./-}.sslip.io"
 fi
-echo "Setting up Cutroom Cloud at https://$DOMAIN"
+echo "Setting up Taraash Cloud at https://$DOMAIN"
 
 echo "== 1/7 Updates and tools"
 export DEBIAN_FRONTEND=noninteractive
@@ -46,7 +46,7 @@ fi
 echo "== 5/7 Keep it running (systemd)"
 cat > /etc/systemd/system/cutroom-cloud.service <<'EOF'
 [Unit]
-Description=Cutroom Cloud
+Description=Taraash Cloud
 After=network.target
 
 [Service]
@@ -72,7 +72,7 @@ systemctl reload caddy || systemctl restart caddy
 echo "== 7/7 Nightly backup of the accounts database (keeps 7 days, root only)"
 install -m 755 /home/cutroom/app/scripts/backup-cutroom.sh /usr/local/sbin/cutroom-backup
 cat > /etc/cron.d/cutroom-backup <<'EOF'
-# Cutroom: nightly backup to /var/backups/cutroom (see scripts/backup-cutroom.sh)
+# Taraash: nightly backup to /var/backups/cutroom (see scripts/backup-cutroom.sh)
 30 3 * * * root /usr/local/sbin/cutroom-backup >> /var/log/cutroom-backup.log 2>&1
 EOF
 ( crontab -u cutroom -l 2>/dev/null | grep -v cloud.db ) | crontab -u cutroom - || true

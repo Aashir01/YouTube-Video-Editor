@@ -1,6 +1,6 @@
 # Architecture
 
-Cutroom is a local web app: a Node server owns the projects, media pipeline, renderer and AI agent, and a React UI edits the same project live. External MCP clients get the same capabilities as the in-app agent.
+Taraash is a local web app: a Node server owns the projects, media pipeline, renderer and AI agent, and a React UI edits the same project live. External MCP clients get the same capabilities as the in-app agent.
 
 ```
                     ┌──────────────────────────── Browser (React UI) ────────────────────────────┐
@@ -253,7 +253,7 @@ Clip elements carry `data-clip-box` / `data-clip-kind` attributes (`text`, `box`
    - **Stopping:** cancels the running render.
    - **Restarts:** a run cut short by a restart reads as stopped. "Retry" re-queues what didn't finish, at its slot.
 4. **Approval:** uploads from the Director always ask first. A click in the Shorts tab is the approval.
-5. **Tests:** the Google endpoints can be overridden (`CUTROOM_YOUTUBE_API_BASE`, `CUTROOM_GOOGLE_OAUTH_BASE`), so the e2e suite publishes to a scripted YouTube.
+5. **Tests:** the Google endpoints can be overridden (`TARAASH_YOUTUBE_API_BASE`, `TARAASH_GOOGLE_OAUTH_BASE`), so the e2e suite publishes to a scripted YouTube.
 
 ### Multicam
 
@@ -302,7 +302,7 @@ Clip elements carry `data-clip-box` / `data-clip-kind` attributes (`text`, `box`
 - **Languages** (`editor/LanguagesPanel.tsx`, a tab of Export): add languages, see what is new since the last translation, download SRTs, show a language in the captions, make a dubbed version. The captions Inspector has a Language picker too.
 - **Background and Footage** (Inspector sections in `editor/Tracking.tsx`): remove the background or a green screen (with a blurred original behind), stabilize, apply a .cube look at any strength, and restore the original. Music clips get a Beats row.
 - **Recording** (`editor/RecordDialog.tsx`): `getUserMedia` / `getDisplayMedia` + `MediaRecorder`, uploaded as a normal asset and placed at the playhead.
-- `window.cutroom` exposes the store and player for automation and end-to-end tests.
+- `window.taraash` exposes the store and player for automation and end-to-end tests.
 
 ## 9. Services and fallbacks
 
@@ -317,21 +317,25 @@ Clip elements carry `data-clip-box` / `data-clip-kind` attributes (`text`, `box`
 
 When an engine gives no word timings, the voiceover is transcribed for alignment. If that's unavailable, timings are estimated.
 
-**Cutroom AI** is the AI provider for people without a key. It is served by Cutroom Cloud, a separate server in `src/cloud/` (see [CLOUD.md](CLOUD.md)).
+**Taraash AI** is the AI provider for people without a key. It is served by Taraash Cloud, a separate server in `src/cloud/` (see [CLOUD.md](CLOUD.md)).
 
-- **Sign-in:** signing in (`/api/cloud/*`) stores a Cloud token in settings. `getSettings()` then adds a read-only `cutroom` OpenAI-compatible provider. Its `visionModels` tell the adapter which catalog models accept images. The token is masked like every key, and only `/api/cloud` can change the sign-in.
+- **Sign-in:** signing in (`/api/cloud/*`) stores a Cloud token in settings. `getSettings()` then adds a read-only `taraash` OpenAI-compatible provider. Its `visionModels` tell the adapter which catalog models accept images. The token is masked like every key, and only `/api/cloud` can change the sign-in.
 - **Billing:** Cloud forwards `/v1/chat/completions` to OpenRouter and reads the request's reported cost from the final usage chunk. It then writes a ledger row and takes the credits.
   - Credits sit in buckets: the monthly allowance, which resets lazily on the next use, then gifts, then bought credits.
   - A request the account can't afford gets `402`, which the Director shows as an error.
 - **Routing:** `auto` routes by content: text steps go to a cheap text model, and steps with frames go to a vision model.
 - **Invites:** the ledger rewards an inviter once an invited account has spent 100 credits on requests (capped per month), and again on its first purchase. Each is recorded once per account, with a flag.
-- **The badge:** the app caches the plan from each account check, so renders and uploads need no network to decide. `madeWithCutroom()` (signed in on Free) adds `madeWith` to the composition input, which draws the badge over the last 3.5 s. It also adds a credit line to the YouTube description.
+- **The badge:** the app caches the plan from each account check, so renders and uploads need no network to decide. `madeWithTaraash()` (signed in on Free) adds `madeWith` to the composition input, which draws the badge over the last 3.5 s. It also adds a credit line to the YouTube description.
 - **Credit meter:** the top bar shows the credits left. The meter refreshes when a Director run stops, when Settings closes, and every two minutes.
+- **Free-plan budget:** free use (Free plan, no bought credits) is added to a `free_spend` row per UTC day. Before a free request, the gateway checks that today's spend plus the request's estimate fits `FREE_DAILY_BUDGET_USD`; otherwise it answers `429 free_budget`. Paying accounts skip the check.
+- **Email confirmation:** with `VERIFY_EMAIL` on, a new account starts with no credits and a hashed 6-digit code in `verify_codes`. `verifyEmail()` gives the welcome gift and the monthly allowance (an unconfirmed free account's allowance is 0). A wrong try is counted in a committed transaction: the error is returned from it and thrown after, so the count can't roll back.
+- **Own free Gemini key:** `POST /api/cloud/gemini` (`services/free-gemini.ts`) lists the key's models, picks the newest stable Flash and Flash-Lite, makes a test request, then saves a `gemini-free` provider and points the Director at it. `DELETE` removes it and points the Director back at Taraash AI.
+- **The old name:** Taraash was called Cutroom. `src/shared/legacy-env.ts` maps `CUTROOM_*` environment variables to `TARAASH_*`, saved settings that pointed at the `cutroom` provider are read as `taraash`, and the website still accepts the old session cookie. On the server, the Linux user, systemd services and paths (`cutroom`, `cutroom-web`, `cutroom-cloud`, `/home/cutroom`) keep their names, so existing servers update in place.
 
 ## 10. Distribution
 
-- **Launchers** (`Cutroom.bat`, `Cutroom.command`, `cutroom.sh`):
-  - **Node.js:** installed when missing. Windows uses winget; on macOS and Linux it's a checksum-verified private copy in `.cutroom-runtime/`.
+- **Launchers** (`Taraash.bat`, `Taraash.command`, `taraash.sh`):
+  - **Node.js:** installed when missing. Windows uses winget; on macOS and Linux it's a checksum-verified private copy in `.taraash-runtime/`.
   - **Packages:** `npm ci` runs on the first launch, and again whenever `package-lock.json` changes.
   - **Start:** `director start` builds the UI if needed and opens the browser.
 - **Docker** (`Dockerfile`, `docker-compose.yml`):
@@ -340,8 +344,8 @@ When an engine gives no word timings, the voiceover is transcribed for alignment
   - **Compose:** publishes on `127.0.0.1:3333` only and gives Chrome 1 GB of shared memory.
 
 - **The website** (`src/hub`, [WEB.md](WEB.md)):
-  - **Sign-in:** a hub signs people in with Cutroom Cloud accounts, using an HttpOnly session cookie. The Cloud token stays on the server.
-  - **Studios:** the hub starts one studio per person: the normal app with `CUTROOM_HOSTED=1`, its own data folder, and the person's Cutroom AI sign-in, which the studio writes into its own settings. It then streams that person's requests to the studio.
+  - **Sign-in:** a hub signs people in with Taraash Cloud accounts, using an HttpOnly session cookie. The Cloud token stays on the server.
+  - **Studios:** the hub starts one studio per person: the normal app with `TARAASH_HOSTED=1`, its own data folder, and the person's Taraash AI sign-in, which the studio writes into its own settings. It then streams that person's requests to the studio.
   - **Isolation:** with `HUB_ISOLATE`, each studio runs as its own system user through `setpriv`, with no capabilities and no new privileges, and its folder is closed to everyone else (mode 700). A per-studio secret header means only the hub can talk to it.
   - **Idle studios** are stopped unless `/api/hosted/status` says they are busy.
   - **Website mode** (`src/server/hosted.ts`):
@@ -354,7 +358,7 @@ When an engine gives no word timings, the voiceover is transcribed for alignment
 
 ## 11. Tests
 
-- **Unit and integration** (`npm test`, Vitest): timeline and ops, keyframes, Shorts and finding them, the reframe, motion and multicam planners, sync by sound and the FFT, beats, subtitles and their timing, matte helpers, proxies, YouTube metadata, Cutroom Cloud (the credit ledger, plans, pricing and the gateway against a scripted upstream), the retention coach (each finding and that its fix resolves it), the autopilot schedule, the agent loop, LLM adapters, MCP and services. The planners are pure functions, so they're tested on synthetic tracks and signals.
+- **Unit and integration** (`npm test`, Vitest): timeline and ops, keyframes, Shorts and finding them, the reframe, motion and multicam planners, sync by sound and the FFT, beats, subtitles and their timing, matte helpers, proxies, YouTube metadata, Taraash Cloud (the credit ledger, plans, pricing and the gateway against a scripted upstream), the retention coach (each finding and that its fix resolves it), the autopilot schedule, the agent loop, LLM adapters, MCP and services. The planners are pure functions, so they're tested on synthetic tracks and signals.
 - **End to end** (`npm run test:e2e`, `tests/e2e/`): Playwright drives a real Chromium against `director start` on a temporary data folder. A scripted OpenAI-compatible model stands in for the AI.
   - **Fixtures:** FFmpeg makes the test media, including footage with a real face, two "speakers", a multicam recording (three cameras and mics that started at different moments), a green screen, shaky footage, a drum loop, and 1440p and HEVC files.
   - **The scripted model** also finds Shorts, translates subtitles, and speaks for dubbed versions (the runner points OpenAI voices at it with `OPENAI_BASE_URL`).
@@ -372,13 +376,13 @@ When an engine gives no word timings, the voiceover is transcribed for alignment
 
 - **The website** (`hosted` suite): the runner also starts the hub, which starts real studios. The suite checks:
   - sign-up on the landing page;
-  - a studio already signed in to Cutroom AI, with AI billed in credits;
+  - a studio already signed in to Taraash AI, with AI billed in credits;
   - uploads, and media served with ranges;
   - the storage quota, the private-network guard, and MCP being off;
   - a second account seeing none of the first one's projects;
   - signing out and back in.
-- **Cutroom Cloud** (`cloud` suite): the runner also starts Cloud on its own database, billing the scripted model, which reports a cost like OpenRouter does.
-  - **Account and model:** the suite creates an account in Settings, switches the Director to Cutroom AI and runs a session.
+- **Taraash Cloud** (`cloud` suite): the runner also starts Cloud on its own database, billing the scripted model, which reports a cost like OpenRouter does.
+  - **Account and model:** the suite creates an account in Settings, switches the Director to Taraash AI and runs a session.
   - **Charges:** it checks every request's charge against its cost, and that the meter follows.
   - **Out of credits:** it runs out and sees the Director's message, then applies a manual payment twice; it must count once.
   - **Invites:** a friend joins with the invite code, and the friend's purchase credits the inviter.
@@ -391,5 +395,5 @@ When an engine gives no word timings, the voiceover is transcribed for alignment
 - Settings are stored with file mode 600. API keys are masked (`••••abcd`) in every API response, and masked values sent back are merged with the stored secrets.
 - Media paths are resolved inside the project folder, which prevents path traversal.
 - Agent-written code runs only inside the browser and the render sandbox, after static checks. The server only checks it statically and never executes it.
-- Cutroom Cloud stores scrypt password hashes and only SHA-256 hashes of app tokens. It limits signups per network and failed sign-ins, and runs its admin API only with an `ADMIN_TOKEN`.
+- Taraash Cloud stores scrypt password hashes and only SHA-256 hashes of app tokens. It limits signups per network and failed sign-ins, and runs its admin API only with an `ADMIN_TOKEN`.
 - YouTube uses the user's own OAuth client (Desktop app, loopback redirect), and uploads always require explicit approval.

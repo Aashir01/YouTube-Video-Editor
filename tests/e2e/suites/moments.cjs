@@ -81,7 +81,7 @@ const near = (a, b, tol = 0.02) => Math.abs(a - b) <= tol;
   await page.getByRole('button', { name: 'Play The secret nobody shares (practical tips)' }).click();
   await page.waitForTimeout(800);
   const st = await page.evaluate(() => {
-    const s = window.cutroom.state();
+    const s = window.taraash.state();
     return { range: s.range, playing: s.playing, time: s.time, loop: s.loopRange };
   });
   check(st.range && near(st.range[0], m1.start, 0.001) && near(st.range[1], m1.end, 0.001) && st.loop, 'Play sets the in/out range to the moment');

@@ -1,5 +1,5 @@
 /**
- * Cutroom Cloud settings, from the environment or a .env.cloud next to the app (kept apart from the
+ * Taraash Cloud settings, from the environment or a .env.cloud next to the app (kept apart from the
  * app's own .env, so the operator's upstream key never becomes the app's provider by accident).
  *
  *   CLOUD_PORT                 port to listen on (default 8787)
@@ -25,9 +25,9 @@
  *   REFERRAL_MONTHLY_CAP       most activity rewards an inviter gets a month (default 10)
  *   CHECKOUT_URL_<PRODUCT>     payment link per product, e.g. CHECKOUT_URL_CREATOR_MONTH
  *   TRUST_PROXY                set when behind a reverse proxy (client IPs from X-Forwarded-For)
- *   PUBLIC_WEB_URL             the website (password reset links go there), e.g. https://cutroom.example.com
+ *   PUBLIC_WEB_URL             the website (password reset links go there), e.g. https://taraash.example.com
  *   RESEND_API_KEY             send email with Resend (password resets)
- *   MAIL_FROM                  the sender, e.g. "Cutroom <no-reply@example.com>" (a domain verified in Resend)
+ *   MAIL_FROM                  the sender, e.g. "Taraash <no-reply@example.com>" (a domain verified in Resend)
  *   ALERT_EMAIL                where to send problems on our side (OpenRouter out of credit, a bad key)
  *   MAIL_LOG_FILE              write emails to this file instead (tests, or before email is set up)
  *   CONTACT_URL                where to ask for a manual top-up (WhatsApp, email) until checkout links exist
@@ -119,7 +119,7 @@ export const loadCloudConfig = (env: NodeJS.ProcessEnv = process.env): CloudConf
   contactUrl: env.CONTACT_URL || '',
   publicWebUrl: (env.PUBLIC_WEB_URL || '').replace(/\/+$/, ''),
   resendApiKey: env.RESEND_API_KEY || '',
-  mailFrom: env.MAIL_FROM || 'Cutroom <onboarding@resend.dev>',
+  mailFrom: env.MAIL_FROM || 'Taraash <onboarding@resend.dev>',
   mailLogFile: env.MAIL_LOG_FILE || '',
   alertEmail: env.ALERT_EMAIL || '',
 });

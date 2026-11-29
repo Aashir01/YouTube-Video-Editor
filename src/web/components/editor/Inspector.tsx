@@ -453,8 +453,8 @@ const TextEditor: React.FC<{ clip: TextClip; patch: Patch }> = ({ clip, patch })
       el?.focus();
       el?.select();
     };
-    window.addEventListener('cutroom:focus-text', focus);
-    return () => window.removeEventListener('cutroom:focus-text', focus);
+    window.addEventListener('taraash:focus-text', focus);
+    return () => window.removeEventListener('taraash:focus-text', focus);
   }, []);
   return (
     <>

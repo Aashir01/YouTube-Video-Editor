@@ -30,8 +30,8 @@ export const CommandPalette: React.FC = () => {
 
   useEffect(() => {
     const toggle = () => setOpen((o) => !o);
-    window.addEventListener('cutroom:palette', toggle);
-    return () => window.removeEventListener('cutroom:palette', toggle);
+    window.addEventListener('taraash:palette', toggle);
+    return () => window.removeEventListener('taraash:palette', toggle);
   }, []);
 
   useEffect(() => {

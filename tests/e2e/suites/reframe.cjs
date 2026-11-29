@@ -73,10 +73,10 @@ const { BASE, post, upload, waitReady, ops, getProject, clips, check, launch, me
   await page.goto(`${BASE}/?project=${pid}`, { waitUntil: 'load' });
   await page.locator('[data-clip-id="mv"]').waitFor({ timeout: 20000 });
   await page.evaluate(() => {
-    const s = window.cutroom.store.getState();
+    const s = window.taraash.store.getState();
     s.select(['mv']);
     s.setRightTab('inspector');
-    window.cutroom.seek(2);
+    window.taraash.seek(2);
   });
   await page.getByRole('button', { name: 'Reframe', exact: true }).click();
   await page.getByRole('button', { name: /Track faces/ }).click();

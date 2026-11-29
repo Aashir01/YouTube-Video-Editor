@@ -1,8 +1,8 @@
-# Cutroom in a container.
+# Taraash in a container.
 #
 #   docker compose up -d        then open http://localhost:3333
 #
-# Projects, settings and keys are kept in the "cutroom-data" volume (/data).
+# Projects, settings and keys are kept in the "taraash-data" volume (/data).
 # API keys can also come from a .env file next to docker-compose.yml.
 
 FROM node:22-bookworm-slim AS build

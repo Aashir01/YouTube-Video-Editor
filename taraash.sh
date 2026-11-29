@@ -1,12 +1,12 @@
 #!/bin/sh
-# Start Cutroom on macOS or Linux: ./cutroom.sh  (on a Mac you can double-click Cutroom.command)
+# Start Taraash on macOS or Linux: ./taraash.sh  (on a Mac you can double-click Taraash.command)
 #
-# First run: if Node.js 20.19+ is missing, a private copy is downloaded into .cutroom-runtime/
+# First run: if Node.js 20.19+ is missing, a private copy is downloaded into .taraash-runtime/
 # (checksum-verified, no admin rights needed), then the app's packages are installed.
-# Every run: starts Cutroom and opens it in your browser. Options are passed on (e.g. --port 4000).
+# Every run: starts Taraash and opens it in your browser. Options are passed on (e.g. --port 4000).
 set -eu
 cd "$(dirname "$0")"
-RUNTIME="$PWD/.cutroom-runtime"
+RUNTIME="$PWD/.taraash-runtime"
 NODE_LINE=22
 
 node_ok() {
@@ -15,7 +15,7 @@ node_ok() {
 
 if ! node_ok; then
   if [ ! -x "$RUNTIME/node/bin/node" ]; then
-    echo "Node.js 20.19+ was not found. Downloading a private copy for Cutroom (about 50 MB, one time)…"
+    echo "Node.js 20.19+ was not found. Downloading a private copy for Taraash (about 50 MB, one time)…"
     case "$(uname -s)" in
       Darwin) os=darwin ;;
       Linux) os=linux ;;
@@ -49,9 +49,9 @@ if ! node_ok; then
 fi
 
 # install the packages on the first run, and again whenever an update changed them
-stamp="node_modules/.cutroom-installed"
+stamp="node_modules/.taraash-installed"
 if [ ! -f "$stamp" ] || [ package-lock.json -nt "$stamp" ]; then
-  echo "Installing Cutroom's packages (first run: a few minutes)…"
+  echo "Installing Taraash's packages (first run: a few minutes)…"
   npm ci --no-audit --no-fund || npm install --no-audit --no-fund
   touch "$stamp"
 fi

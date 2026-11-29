@@ -40,7 +40,7 @@ const swapLut = (file) => {
   await page.locator('[data-clip-id="shaky"]').waitFor({ timeout: 20000 });
   const inspect = (id) =>
     page.evaluate((x) => {
-      const s = window.cutroom.store.getState();
+      const s = window.taraash.store.getState();
       s.select([x]);
       s.setRightTab('inspector');
     }, id);
@@ -104,7 +104,7 @@ const swapLut = (file) => {
   check(ticks >= 20, `the music clip shows its beats (${ticks})`);
 
   // 5) cut the pictures to the beat: select them, right-click, Cut to the beat
-  await page.evaluate(() => window.cutroom.store.getState().select(['p0', 'p1', 'p2', 'p3']));
+  await page.evaluate(() => window.taraash.store.getState().select(['p0', 'p1', 'p2', 'p3']));
   await page.locator('[data-clip-id="p1"]').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Cut 4 clips to the beat' }).click();
   await toast(/^Cut to the beat: /);

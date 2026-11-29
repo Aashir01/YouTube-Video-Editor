@@ -1,6 +1,6 @@
 /**
  * The AI gateway: an OpenAI-compatible /chat/completions that forwards to the upstream (OpenRouter)
- * with Cutroom's key and charges the account what the request really cost (OpenRouter reports the
+ * with Taraash's key and charges the account what the request really cost (OpenRouter reports the
  * cost of each request; otherwise tokens times the catalog price), times the markup.
  */
 import type { CloudConfig } from './config';
@@ -18,13 +18,13 @@ export interface GatewayDeps {
 
 /**
  * What a person sees when the upstream refuses: never the upstream's own advice (OpenRouter tells
- * them to top up *its* account). Problems with Cutroom's account or key are ours to fix.
+ * them to top up *its* account). Problems with Taraash's account or key are ours to fix.
  */
 export const upstreamProblem = (status: number, detail: string, model: CloudModel): { status: number; code: string; message: string; ours: boolean } => {
-  if (status === 402) return { status: 503, code: 'service_unavailable', message: 'Cutroom AI is temporarily unavailable. Please try again in a few minutes; your credits are safe.', ours: true };
-  if (status === 401 || status === 403) return { status: 503, code: 'service_unavailable', message: 'Cutroom AI is temporarily unavailable. Please try again later; your credits are safe.', ours: true };
-  if (status === 429) return { status: 429, code: 'busy', message: `${model.name} is busy right now; try again in a moment, or pick another model in Settings → Cutroom AI.`, ours: false };
-  if (status === 404) return { status: 404, code: 'model_unavailable', message: `${model.name} is not available right now; pick another model in Settings → Cutroom AI.`, ours: true };
+  if (status === 402) return { status: 503, code: 'service_unavailable', message: 'Taraash AI is temporarily unavailable. Please try again in a few minutes; your credits are safe.', ours: true };
+  if (status === 401 || status === 403) return { status: 503, code: 'service_unavailable', message: 'Taraash AI is temporarily unavailable. Please try again later; your credits are safe.', ours: true };
+  if (status === 429) return { status: 429, code: 'busy', message: `${model.name} is busy right now; try again in a moment, or pick another model in Settings → Taraash AI.`, ours: false };
+  if (status === 404) return { status: 404, code: 'model_unavailable', message: `${model.name} is not available right now; pick another model in Settings → Taraash AI.`, ours: true };
   if (status >= 500) return { status: 502, code: 'upstream_error', message: `${model.name} had a problem answering; try again, or pick another model.`, ours: false };
   return { status, code: 'bad_request', message: `${model.name} could not take this request: ${detail.slice(0, 300)}`, ours: false };
 };
@@ -70,7 +70,7 @@ const running = new Map<string, number>();
 /** Free-plan use: paid for by the operator's daily free budget (an account that bought credits is paying). */
 export const isFreeUse = (account: { plan: string; credits: { extra: number } }) => account.plan === 'free' && account.credits.extra <= 0;
 
-const FREE_KEY_HINT = 'connect your own free Google Gemini key in Settings → Cutroom AI (it takes a minute)';
+const FREE_KEY_HINT = 'connect your own free Google Gemini key in Settings → Taraash AI (it takes a minute)';
 
 const hoursUntil = (ms: number, now = Date.now()) => {
   const h = Math.max(1, Math.round((ms - now) / 3_600_000));
@@ -93,14 +93,14 @@ export const handleChat = async (deps: GatewayDeps, userId: string, body: Record
   const estimatedCost = costOfTokens(model, estIn, Math.min(cap, 2000));
   const estimate = creditsFor(cfg, model, estimatedCost);
   if (!account.verified && account.credits.total <= 0)
-    return openaiError(402, 'verify_email', `Confirm your email to get your ${account.pendingCredits} free credits: enter the 6-digit code we sent to ${account.email} in Settings → Cutroom AI. Or ${FREE_KEY_HINT}.`);
+    return openaiError(402, 'verify_email', `Confirm your email to get your ${account.pendingCredits} free credits: enter the 6-digit code we sent to ${account.email} in Settings → Taraash AI. Or ${FREE_KEY_HINT}.`);
   if (account.credits.total <= 0 || account.credits.total < estimate)
     return openaiError(
       402,
       'out_of_credits',
       account.credits.total <= 0
-        ? `You're out of Cutroom AI credits. Top up or upgrade in Settings → Cutroom AI${account.plan === 'free' ? ` (free credits come back on ${new Date(account.renewsAt).toDateString()}), or ${FREE_KEY_HINT}` : ''}.`
-        : `This request needs about ${estimate} credits and ${account.credits.total} are left. Top up in Settings → Cutroom AI, or use a cheaper model.`,
+        ? `You're out of Taraash AI credits. Top up or upgrade in Settings → Taraash AI${account.plan === 'free' ? ` (free credits come back on ${new Date(account.renewsAt).toDateString()}), or ${FREE_KEY_HINT}` : ''}.`
+        : `This request needs about ${estimate} credits and ${account.credits.total} are left. Top up in Settings → Taraash AI, or use a cheaper model.`,
     );
   // the free plan shares a daily budget, so a crowd of free accounts can't run up the bill
   const free = isFreeUse(account);
@@ -110,7 +110,7 @@ export const handleChat = async (deps: GatewayDeps, userId: string, body: Record
       return openaiError(429, 'free_budget', `Today's free AI is used up (it comes back in ${hoursUntil(ledger.freeBudgetResetsAt())}; your credits are safe). To keep going now for free, ${FREE_KEY_HINT}. Or get the Creator plan or a credit pack, which never wait.`);
   }
   if ((running.get(userId) ?? 0) >= cfg.maxConcurrent) return openaiError(429, 'too_many_requests', `At most ${cfg.maxConcurrent} AI requests can run at once per account; wait for one to finish`);
-  if (!cfg.upstreamKey && cfg.upstreamUrl.includes('openrouter.ai')) return openaiError(503, 'not_configured', 'Cutroom Cloud has no upstream key configured (OPENROUTER_API_KEY)');
+  if (!cfg.upstreamKey && cfg.upstreamUrl.includes('openrouter.ai')) return openaiError(503, 'not_configured', 'Taraash Cloud has no upstream key configured (OPENROUTER_API_KEY)');
 
   const stream = body.stream === true;
   const route = model.visionRoute && hasImages(body.messages) ? model.visionRoute : model.route;
@@ -149,7 +149,7 @@ export const handleChat = async (deps: GatewayDeps, userId: string, body: Record
   try {
     upstream = await deps.fetch(`${cfg.upstreamUrl}/chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.upstreamKey || 'none'}`, 'HTTP-Referer': 'https://github.com/aashir01/youtube-video-editor', 'X-Title': 'Cutroom' },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cfg.upstreamKey || 'none'}`, 'HTTP-Referer': 'https://github.com/aashir01/youtube-video-editor', 'X-Title': 'Taraash' },
       body: JSON.stringify(out),
       signal: abort.signal,
     });
@@ -178,7 +178,7 @@ export const handleChat = async (deps: GatewayDeps, userId: string, body: Record
     try {
       const json = (await upstream.json()) as { usage?: Usage; model?: string };
       settle(json.usage, json.model, !json.usage);
-      return new Response(JSON.stringify(json), { headers: { 'Content-Type': 'application/json', 'X-Cutroom-Credits': String(ledger.account(userId).credits.total) } });
+      return new Response(JSON.stringify(json), { headers: { 'Content-Type': 'application/json', 'X-Taraash-Credits': String(ledger.account(userId).credits.total) } });
     } catch (err) {
       settle(undefined, undefined, true);
       return openaiError(502, 'upstream_error', `Bad reply from the AI provider: ${(err as Error).message}`);

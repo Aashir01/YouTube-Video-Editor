@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cutroom-shorts-test-'));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'taraash-shorts-test-'));
 process.env.DIRECTOR_DATA_DIR = tmp;
 process.env.DIRECTOR_NO_WARMUP = '1';
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Nightly backup of what is small and can't be made again: the accounts database (Cutroom Cloud),
+# Nightly backup of what is small and can't be made again: the accounts database (Taraash Cloud),
 # the website's sessions database, and every person's projects and settings (not their media or
 # renders: those are large, and Vultr's whole-disk backups cover them). Keeps KEEP_DAYS days.
 # Installed by setup-web-server.sh as /usr/local/sbin/cutroom-backup, run by cron as root.
@@ -28,7 +28,7 @@ copy_db() {
   echo "  $(basename "$2"): $(du -h "$2" | cut -f1)"
 }
 
-echo "Cutroom backup $DAY -> $OUT"
+echo "Taraash backup $DAY -> $OUT"
 copy_db "$CLOUD_DB" "$OUT/cloud.db"
 copy_db "$HUB_DATA/sessions.db" "$OUT/sessions.db"
 if [ -d "$HUB_DATA/users" ]; then

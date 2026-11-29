@@ -14,7 +14,7 @@ export const YouTubeIcon: React.FC<{ className?: string }> = ({ className }) => 
 );
 
 export const Logo: React.FC<{ className?: string }> = ({ className }) => (
-  // Cutroom mark: a play triangle split by a timeline playhead
+  // Taraash mark: a play triangle split by a timeline playhead
   <svg viewBox="0 0 64 64" className={className} aria-hidden="true">
     <rect width="64" height="64" rx="14" fill="#ede9e1" />
     <path d="M21 17 29.5 21.72V42.28L21 47Z" fill="#111318" />
