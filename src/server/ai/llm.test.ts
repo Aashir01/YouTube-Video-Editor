@@ -1,6 +1,6 @@
 import http from 'node:http';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createChatModel, type LlmMessage } from './llm';
+import { createChatModel, listModels, type LlmMessage } from './llm';
 
 /**
  * Wire-level tests for the three provider adapters: a local mock server speaks
@@ -58,6 +58,10 @@ beforeAll(async () => {
           ['message_delta', { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 25 } }],
           ['message_stop', { type: 'message_stop' }],
         ]);
+      }
+      if (url.startsWith('/gemini/v1beta/models?') || url === '/gemini/v1beta/models') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ models: [{ name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] }));
       }
       if (url.includes(':streamGenerateContent')) {
         return sse(res, [
@@ -140,6 +144,10 @@ describe('Anthropic adapter', () => {
 });
 
 describe('Gemini adapter', () => {
+  it('lists models from the provider\'s own server address', async () => {
+    expect(await listModels({ id: 'p4', type: 'gemini', name: 'Mock Gemini', baseUrl: `${base}/gemini`, apiKey: 'k', models: [] })).toEqual(['gemini-2.5-flash']);
+  });
+
   it('streams parts, returns function calls and replays thought signatures', async () => {
     const m = createChatModel({ id: 'p3', type: 'gemini', name: 'Mock Gemini', baseUrl: `${base}/gemini`, apiKey: 'k', models: [] }, 'gemini-2.5-pro');
     let streamed = '';

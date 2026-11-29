@@ -152,4 +152,13 @@ const facesIn = (files, size) => {
   return JSON.parse(raw.split('RESULT')[1]);
 };
 
-module.exports = { BASE, FIX, DATA, OUT, LLM, LLM_LOG, ROOT, api, post, put, upload, waitReady, waitFor, ops, getProject, clips, media, check, launch, done, mcpClient, pixel, facesIn };
+/** The latest email confirmation code sent to an address (from the test Cloud's mail log). */
+const mailCode = (to) => {
+  const fs = require('fs');
+  const file = process.env.CUTROOM_E2E_MAIL;
+  if (!file || !fs.existsSync(file)) return null;
+  const mail = fs.readFileSync(file, 'utf8').trim().split('\n').map((l) => JSON.parse(l)).reverse().find((m) => m.to === to && /\d{6}/.test(m.subject));
+  return mail ? /(\d{6})/.exec(mail.subject)[1] : null;
+};
+
+module.exports = { mailCode, BASE, FIX, DATA, OUT, LLM, LLM_LOG, ROOT, api, post, put, upload, waitReady, waitFor, ops, getProject, clips, media, check, launch, done, mcpClient, pixel, facesIn };

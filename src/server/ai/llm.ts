@@ -556,7 +556,7 @@ export const listModels = async (provider: ProviderConfig): Promise<string[]> =>
       return out;
     }
     if (provider.type === 'gemini') {
-      const ai = new GoogleGenAI({ apiKey: provider.apiKey });
+      const ai = new GoogleGenAI({ apiKey: provider.apiKey, ...(provider.baseUrl ? { httpOptions: { baseUrl: provider.baseUrl } } : {}) });
       const out: string[] = [];
       const pager = await ai.models.list({ config: { pageSize: 200 } });
       for await (const m of pager) {

@@ -89,7 +89,12 @@ describe('the website', () => {
       const body = JSON.parse(String(init.body ?? '{}'));
       if (url.endsWith('/account/signup') || url.endsWith('/account/login')) {
         if (body.password !== 'correct horse') return new Response(JSON.stringify({ error: { message: 'Wrong email or password' } }), { status: 401 });
-        return new Response(JSON.stringify({ token: 'crk_tok', account: { id: 'u_abc', email: body.email } }));
+        const fresh = url.endsWith('/account/signup');
+        return new Response(JSON.stringify({ token: 'crk_tok', account: { id: fresh ? 'u_new' : 'u_abc', email: body.email, ...(fresh ? { verified: false, pendingCredits: 150 } : {}) } }));
+      }
+      if (url.endsWith('/account/verify')) {
+        if (body.code !== '123456') return new Response(JSON.stringify({ error: { message: 'That code is not right' } }), { status: 400 });
+        return new Response(JSON.stringify({ email: body.email, verified: true, credits: { total: 150 } }));
       }
       return new Response('{}', { status: 404 });
     }) as typeof fetch;
@@ -158,5 +163,17 @@ describe('the website', () => {
     const out = await fetch(`${base}/logout`, { headers: { cookie: c }, redirect: 'manual' });
     expect(out.headers.get('location')).toBe('/login');
     expect((await fetch(`${base}/api/projects`, { headers: { cookie: c } })).status).toBe(401);
+  });
+
+  it('asks a new account for the emailed code first, and confirms from the link too', async () => {
+    const r = await fetch(`${base}/signup`, form({ email: 'new@example.com', password: 'correct horse' }));
+    expect(r.status).toBe(303);
+    expect(r.headers.get('location')).toBe('/verify?email=new%40example.com&credits=150');
+    const page = await (await fetch(`${base}${r.headers.get('location')}`)).text();
+    expect(page).toMatch(/6-digit code to <b>new@example.com<\/b>.*150 free AI credits/s);
+    expect(await (await fetch(`${base}/verify`, form({ email: 'new@example.com', code: '000000' }))).text()).toMatch(/That code is not right/);
+    expect(await (await fetch(`${base}/verify`, form({ email: 'new@example.com', code: '123456' }))).text()).toMatch(/Email confirmed.*150 free AI credits/s);
+    // the link in the email works without signing in
+    expect(await (await fetch(`${base}/verify?email=new%40example.com&code=123456`)).text()).toMatch(/Email confirmed/);
   });
 });

@@ -93,6 +93,17 @@ ${opts.error ? `<div class="err" role="alert">${esc(opts.error)}</div>` : ''}<bu
 <div class="note">This signs you out on your other devices.</div>`,
   );
 
+export const verifyPage = (opts: { email: string; credits?: number; error?: string; info?: string; next?: string }) =>
+  smallCard(
+    'Confirm your email',
+    `<p class="lead" style="font-size:14px">We sent a 6-digit code to <b>${esc(opts.email)}</b>. Enter it to get your ${opts.credits ? `${opts.credits} ` : ''}free AI credits. Check your spam folder if it isn't in your inbox.</p>
+<form method="post" action="/verify"><input type="hidden" name="email" value="${esc(opts.email)}">${opts.next ? `<input type="hidden" name="next" value="${esc(opts.next)}">` : ''}
+<label for="code">Code</label><input id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required style="font-size:22px;letter-spacing:8px;text-align:center;font-family:monospace">
+${opts.error ? `<div class="err" role="alert">${esc(opts.error)}</div>` : ''}${opts.info ? `<div class="note" role="status" style="color:#a3a9bb">${esc(opts.info)}</div>` : ''}<button type="submit">Confirm and get my credits</button></form>
+<form method="post" action="/verify/resend"><input type="hidden" name="email" value="${esc(opts.email)}"><button type="submit" style="background:rgba(255,255,255,.08);box-shadow:none;margin-top:10px">Send a new code</button></form>
+<div class="note"><a href="${esc(opts.next ?? '/')}" style="color:#c7beff">Skip for now and open my studio</a></div>`,
+  );
+
 /**
  * The Privacy Policy and Terms pages Google asks for before approving the YouTube sign-in. These
  * are starting points to review (ideally with a lawyer); put your own HTML in HUB_DATA/privacy.html

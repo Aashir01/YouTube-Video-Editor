@@ -223,6 +223,30 @@ http
           res.writeHead(200, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify(body));
         }
+        // a stand-in for Google's Gemini API (a person's own free key)
+        if (req.url.startsWith('/gemini/')) {
+          const key = String(req.headers['x-goog-api-key'] ?? new URL(req.url, 'http://x').searchParams.get('key') ?? '');
+          log('GEMINI', { method: req.method, path: req.url.split('?')[0], key: key.slice(0, 8) });
+          if (!key.startsWith('AIzaGOOD')) {
+            res.writeHead(400, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ error: { code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT' } }));
+          }
+          if (req.method === 'GET' && req.url.split('?')[0].endsWith('/models')) {
+            const m = (name) => ({ name: `models/${name}`, displayName: name, supportedGenerationMethods: ['generateContent', 'countTokens'] });
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ models: [m('gemini-2.0-flash'), m('gemini-2.5-flash'), m('gemini-2.5-flash-lite'), m('gemini-2.5-pro'), { name: 'models/text-embedding-004', supportedGenerationMethods: ['embedContent'] }] }));
+          }
+          if (req.method === 'POST' && req.url.includes(':streamGenerateContent')) {
+            const body = JSON.parse(raw || '{}');
+            const said = JSON.stringify(body.contents ?? []);
+            const text = /connectivity test|Say OK/.test(JSON.stringify(body.systemInstruction ?? '') + said) ? 'OK' : 'Hi! This answer came from your free Gemini key.';
+            res.writeHead(200, { 'Content-Type': 'text/event-stream' });
+            res.write(`data: ${JSON.stringify({ candidates: [{ content: { role: 'model', parts: [{ text }] }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } })}\n\n`);
+            return res.end();
+          }
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          return res.end('{"error":{"code":404,"message":"not found"}}');
+        }
         if (req.method === 'GET' && req.url.endsWith('/models')) {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify({ object: 'list', data: [{ id: 'fake-director', object: 'model' }] }));
