@@ -82,7 +82,19 @@ const cloud = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
 children.push(cloud);
 // the website: sign-in and one studio per person (small storage, to test the quota)
 const hubLog = fs.openSync(path.join(out, 'hub.log'), 'a');
-const hub = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', 'tsx', path.join(root, 'src', 'hub', 'main.ts')], {
+// as root (CI containers): run the hub the way a server does, as an ordinary user holding only
+// the four capabilities its systemd service grants, so isolation is tested for real
+const HUB_UID = 1500;
+const hubCmd = [process.execPath, '--disable-warning=ExperimentalWarning', '--import', 'tsx', path.join(root, 'src', 'hub', 'main.ts')];
+if (process.getuid?.() === 0) {
+  fs.mkdirSync(path.join(data, 'web'), { recursive: true });
+  fs.chownSync(path.join(data, 'web'), HUB_UID, HUB_UID);
+}
+const [hubBin, ...hubArgs] =
+  process.getuid?.() === 0
+    ? ['setpriv', `--reuid=${HUB_UID}`, `--regid=${HUB_UID}`, '--clear-groups', '--inh-caps=+setuid,+setgid,+chown,+kill', '--ambient-caps=+setuid,+setgid,+chown,+kill', '--', ...hubCmd]
+    : hubCmd;
+const hub = spawn(hubBin, hubArgs, {
   cwd: root,
   env: {
     ...process.env,
@@ -92,7 +104,7 @@ const hub = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '-
     STORAGE_FREE_MB: '30',
     HUB_IDLE_MINUTES: '30',
     // each studio as its own system user (the runner is root here; on a server the hub gets the capabilities)
-    ...(process.getuid?.() === 0 ? { HUB_ISOLATE: '1' } : {}),
+    ...(process.getuid?.() === 0 ? { HUB_ISOLATE: '1', HOME: path.join(data, 'web') } : {}),
     // Cutroom's Google sign-in for YouTube, against the scripted Google
     GOOGLE_CLIENT_ID: 'cutroom-web-client',
     GOOGLE_CLIENT_SECRET: 'cutroom-web-secret',

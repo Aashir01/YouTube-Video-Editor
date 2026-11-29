@@ -28,6 +28,13 @@ export interface Studio {
 
 export class StudioFullError extends Error {}
 
+/** Hand a folder the hub owns, and everything in it, to another user (deepest first). */
+const chownTree = (p: string, uid: number, gid: number) => {
+  const st = fs.lstatSync(p);
+  if (st.isDirectory()) for (const e of fs.readdirSync(p)) chownTree(path.join(p, e), uid, gid);
+  if (!st.isSymbolicLink()) fs.chownSync(p, uid, gid);
+};
+
 const freePort = () =>
   new Promise<number>((resolve, reject) => {
     const s = net.createServer();
@@ -106,14 +113,18 @@ export class Studios {
     const account = await this.account(userId);
     this.prepareRoot();
     const uid = this.cfg.isolate ? this.uidFor(userId) : null;
-    // the person's folder: created private (700), then handed to their studio's own system user
-    // (the hub needs only CAP_CHOWN for that, never to change or read anything inside later)
-    for (const d of [dir, dataDir, path.join(dir, 'tmp')]) {
-      if (!fs.existsSync(d)) fs.mkdirSync(d, { mode: 0o700 });
-      if (uid !== null && fs.statSync(d).uid !== uid) {
-        fs.chmodSync(d, 0o700);
-        fs.chownSync(d, uid, this.cfg.studioGid);
-      }
+    // The person's folder: made private (700) and handed to their studio's own system user. The
+    // hub needs only CAP_CHOWN for that: it sets up what's inside first and hands the folder over
+    // last (afterwards it can't enter it). A folder that was handed over already is the studio's to
+    // fill (it creates what's missing itself); one from before isolation is handed over whole.
+    if (!fs.existsSync(dir)) {
+      for (const d of [dir, dataDir, path.join(dir, 'tmp')]) fs.mkdirSync(d, { mode: 0o700 });
+      if (uid !== null) for (const d of [path.join(dir, 'tmp'), dataDir, dir]) fs.chownSync(d, uid, this.cfg.studioGid);
+    } else if (uid !== null && fs.statSync(dir).uid !== uid) {
+      fs.chmodSync(dir, 0o700);
+      chownTree(dir, uid, this.cfg.studioGid);
+    } else if (uid === null) {
+      for (const d of [dataDir, path.join(dir, 'tmp')]) fs.mkdirSync(d, { recursive: true });
     }
     const port = await freePort();
     const secret = crypto.randomBytes(24).toString('base64url');

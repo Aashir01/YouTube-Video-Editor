@@ -17,6 +17,8 @@ export const USER_SKILLS_DIR = path.join(DATA_DIR, 'skills');
 const SETTINGS_FILE = path.join(DATA_DIR, 'settings.json');
 
 for (const dir of [DATA_DIR, PROJECTS_DIR, CACHE_DIR, SHARED_CACHE_DIR, LIBRARY_DIR, USER_SKILLS_DIR]) fs.mkdirSync(dir, { recursive: true });
+// a website studio's own temporary folder (the hub can't create it once the folder is the studio's)
+if (HOSTED_MODE && process.env.TMPDIR) fs.mkdirSync(process.env.TMPDIR, { recursive: true });
 
 // Load a local .env if present (Node >= 20.12 has a built-in parser). Not on the website: a key
 // there would become every user's, unmetered.
