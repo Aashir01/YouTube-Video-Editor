@@ -103,6 +103,13 @@ const speech = (input) => {
   return r.stdout;
 };
 
+// an AI image: a solid orange picture of the asked size
+const picture = (w, h) => {
+  const r = spawnSync(process.env.FFMPEG_PATH || 'ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', `color=c=orange:s=${w}x${h}`, '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', 'pipe:1'], { maxBuffer: 1 << 26 });
+  if (r.status !== 0) throw new Error(`ffmpeg failed: ${r.stderr}`);
+  return r.stdout;
+};
+
 const step = (body) => {
   const msgs = body.messages ?? [];
   const system = textOf(msgs.find((m) => m.role === 'system'));
@@ -118,6 +125,11 @@ const step = (body) => {
     for (const m of msgs) for (const tc of m.tool_calls ?? []) if (tc.function.name === name) id = tc.id;
     return msgs.find((m) => m.role === 'tool' && m.tool_call_id === id)?.content ?? '';
   };
+  // "Generate an AI image of …": the image tool, then a short reply with what it said
+  if (msgs.some((m) => m.role === 'user' && /Generate an AI image/i.test(textOf(m))) && body.tools.some((t) => t.function.name === 'generate_image')) {
+    if (!called.includes('generate_image')) return { text: 'Making the image.', calls: [{ name: 'generate_image', args: { prompt: 'A cozy coffee cup on a wooden table, morning light', aspect: '16:9', name: 'coffee cup' } }] };
+    return { text: `Done. ${String(toolResult('generate_image')).slice(0, 120)}` };
+  }
   if (!called.includes('ask_user')) {
     return {
       text: "Great topic. I'll set up a plan, then ask one quick question before I start editing.",
@@ -222,6 +234,28 @@ http
                   : { items: [{ snippet: { title: 'Test Channel' } }] };
           res.writeHead(200, { 'Content-Type': 'application/json' });
           return res.end(JSON.stringify(body));
+        }
+        // a stand-in for Nebius: a model list with chat and image models, and an images API
+        if (req.url.startsWith('/nebius/v1/')) {
+          const auth = String(req.headers.authorization ?? '');
+          log('NEBIUS', { method: req.method, path: req.url, auth: auth.slice(0, 14) });
+          if (auth !== 'Bearer neb-key') {
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ detail: 'Invalid API key' }));
+          }
+          if (req.method === 'GET' && req.url.startsWith('/nebius/v1/models')) {
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ object: 'list', data: ['meta-llama/Llama-3.3-70B-Instruct', 'Qwen/Qwen3-235B-A22B', 'BAAI/bge-en-icl', 'black-forest-labs/flux-schnell', 'black-forest-labs/flux-dev', 'stability-ai/sdxl'].map((id) => ({ id, object: 'model' })) }));
+          }
+          if (req.method === 'POST' && req.url === '/nebius/v1/images/generations') {
+            const body = JSON.parse(raw || '{}');
+            log('IMAGE', { model: body.model, width: body.width, height: body.height, format: body.response_format });
+            const png = picture(Math.min(Number(body.width) || 64, 320), Math.min(Number(body.height) || 64, 320));
+            res.writeHead(200, { 'Content-Type': 'application/json' });
+            return res.end(JSON.stringify({ data: [{ b64_json: png.toString('base64') }] }));
+          }
+          res.writeHead(404, { 'Content-Type': 'application/json' });
+          return res.end(JSON.stringify({ detail: 'Not Found' }));
         }
         // a stand-in for Google's Gemini API (a person's own free key)
         if (req.url.startsWith('/gemini/')) {

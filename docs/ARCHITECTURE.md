@@ -311,9 +311,13 @@ Clip elements carry `data-clip-box` / `data-clip-kind` attributes (`text`, `box`
 | Transcription | Groq → ElevenLabs → OpenAI → whisper.cpp → Transformers.js (local) |
 | Voice | ElevenLabs (exact word timings) → OpenAI → Gemini → Kokoro (local) → system voice |
 | Stock | Pexels, Pixabay, Openverse |
-| Images | OpenAI gpt-image, Gemini |
+| Images | any provider's image model (`services/images.ts`): OpenAI-style `/images/generations` (Nebius, Together, OpenAI), OpenRouter image models through chat, Gemini / Imagen |
 | Search | Tavily, Brave, DuckDuckGo |
 | Sound | 12 SFX + 2 music beds synthesized locally (no downloads) |
+
+**Model lists** (`ai/model-catalog.ts`) come from each provider's own `/models`. A model counts as an image model when the provider says so (OpenRouter's `output_modalities`, a `type` such as Together's), else by its name (FLUX, SDXL, gpt-image, `-image`, Imagen). `POST /api/settings/models` returns both lists, and Settings stores them on the provider (`models`, `imageModels`).
+
+**AI images** (`services/images.ts`): `imageEngine()` uses the provider and model chosen in Settings → Media, else an OpenAI or Gemini key, else the first provider known to make images (Nebius → FLUX schnell, Together, OpenRouter). OpenAI-style image APIs get `width`/`height` and `b64_json` first; on a 400 or 422 the request is retried as `size`, then with only the model and prompt. Image links are downloaded with `safeFetch`.
 
 When an engine gives no word timings, the voiceover is transcribed for alignment. If that's unavailable, timings are estimated.
 
